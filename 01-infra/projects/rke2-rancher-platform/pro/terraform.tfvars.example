@@ -1,0 +1,24 @@
+# ==============================================================================
+# Variables de entorno PRO (VMware vSphere)
+# Pasar la contraseña con: export TF_VAR_vsphere_password="tu-password"
+# ==============================================================================
+
+vsphere_server               = "vcenter.ejemplo.local"
+vsphere_user                 = "administrator@vsphere.local"
+vsphere_allow_unverified_ssl = false
+
+datacenter      = "CPD-W-USA"
+compute_cluster = "Cluster-RKE2-Prod"
+datastore       = "DS-NVMe-Prod-01"
+vm_folder       = "rke2-rancher-platform-pro"
+
+manage_dvs_portgroups = false
+dvs_name              = "DSwitch-Prod"
+portgroup_dmz_name    = "VLAN_1009_DMZ"
+portgroup_lan_name    = "VLAN_1008_LAN"
+
+# Opcional: si no se instala vía PXE con SUSE Manager 5.0
+# iso_datastore = "DS-ISOs"
+# iso_path      = "isos/sles16-autoyast.iso"
+
+ssh_user = "devops"

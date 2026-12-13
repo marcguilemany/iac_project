@@ -1,0 +1,36 @@
+# ==============================================================================
+# Ejemplo de máquinas para el entorno TEST
+# Copia este fichero a `terraform.tfvars` y define las máquinas de tu proyecto.
+# ==============================================================================
+
+ssh_user  = "devops"
+start_vms = false
+
+vms = {
+  "app-test-01" = {
+    cpus             = 2
+    ram_mb           = 4096
+    disk_gb          = 40
+    ip_mgmt          = "192.168.56.21"
+    ip_dmz           = "192.168.56.21"
+    mac_dmz          = "08:00:27:30:00:21"
+    enable_lan_nic   = false
+    promiscuous_mode = false
+    group            = "app"
+    roles            = ["app"]
+  }
+  "worker-test-01" = {
+    cpus             = 2
+    ram_mb           = 4096
+    disk_gb          = 50
+    ip_mgmt          = "192.168.56.22"
+    ip_dmz           = "192.168.56.22"
+    ip_lan           = "192.168.57.22"
+    mac_dmz          = "08:00:27:30:00:22"
+    mac_lan          = "08:00:27:40:00:22"
+    enable_lan_nic   = true
+    promiscuous_mode = true
+    group            = "workers"
+    roles            = ["worker"]
+  }
+}

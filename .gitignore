@@ -1,0 +1,29 @@
+# ==============================================================================
+# OpenTofu / Terraform
+# ==============================================================================
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfplan
+**/*.tfvars
+!**/*.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Artefactos generados localmente (kubeconfigs, inventarios, discos VM, ISOs)
+03-platform-rke2/kubeconfigs/*.yaml
+03-platform-rke2/inventory.ini
+**/*.vdi
+**/*.vmdk
+**/*.qcow2
+**/*.iso
+
+# Sistema operativo
+.DS_Store
+Thumbs.db

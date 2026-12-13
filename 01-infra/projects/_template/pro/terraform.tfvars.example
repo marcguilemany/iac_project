@@ -1,0 +1,31 @@
+# ==============================================================================
+# Ejemplo de máquinas para el entorno PRO (VMware vSphere)
+# Pasar la contraseña con: export TF_VAR_vsphere_password="tu-password"
+# ==============================================================================
+
+vsphere_server               = "vcenter.ejemplo.local"
+vsphere_user                 = "administrator@vsphere.local"
+vsphere_allow_unverified_ssl = false
+
+datacenter      = "CPD-W-USA"
+compute_cluster = "Cluster-Prod"
+datastore       = "DS-NVMe-Prod-01"
+vm_folder       = "mi-nuevo-proyecto-pro"
+
+portgroup_dmz_name = "VLAN_1009_DMZ"
+portgroup_lan_name = "VLAN_1008_LAN"
+ssh_user           = "devops"
+
+vms = {
+  "app-pro-01" = {
+    cpus           = 4
+    ram_mb         = 8192
+    disk_gb        = 80
+    ip_mgmt        = "100.75.9.150"
+    ip_dmz         = "100.75.9.150"
+    ip_lan         = "100.75.9.50"
+    enable_lan_nic = true
+    group          = "app"
+    roles          = ["app"]
+  }
+}

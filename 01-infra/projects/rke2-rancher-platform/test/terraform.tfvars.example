@@ -1,0 +1,13 @@
+# ==============================================================================
+# Variables de entorno TEST (VirtualBox en WSL2)
+# Copia este archivo a `terraform.tfvars` si necesitas sobrescribir valores.
+# ==============================================================================
+
+vboxmanage_bin = "/usr/local/bin/VBoxManage"
+# vm_base_folder = "C:\\VMs\\rke2-rancher-test"
+# iso_path       = "C:\\ISOs\\sles16-autoyast.iso"
+
+hostonly_dmz_adapter = ""
+hostonly_lan_adapter = ""
+start_vms            = false
+ssh_user             = "devops"

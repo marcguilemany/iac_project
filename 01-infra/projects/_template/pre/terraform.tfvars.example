@@ -1,0 +1,24 @@
+# ==============================================================================
+# Ejemplo de máquinas para el entorno PRE (KVM/libvirt)
+# ==============================================================================
+
+libvirt_uri  = "qemu+ssh://root@kvm-pre.ejemplo.local/system"
+storage_pool = "default"
+bridge_dmz   = "br-dmz"
+bridge_lan   = "br-lan"
+ssh_user     = "devops"
+
+vms = {
+  "app-pre-01" = {
+    cpus                   = 2
+    ram_mb                 = 4096
+    disk_gb                = 50
+    ip_mgmt                = "10.20.9.21"
+    ip_dmz                 = "10.20.9.21"
+    mac_dmz                = "52:54:00:30:00:21"
+    enable_lan_nic         = false
+    trust_guest_rx_filters = false
+    group                  = "app"
+    roles                  = ["app"]
+  }
+}
