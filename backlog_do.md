@@ -1,87 +1,122 @@
-# Especificación de Proyecto IaC: Laboratorio de Pruebas en VirtualBox desde WSL2
+# Especificación Maestra del Proyecto: Plataforma RKE2 + Rancher Multi-Tenant (Lab -> Cloud VMware / KVM)
 
-## 1. Rol y Objetivo
-Actúa como un **Ingeniero Senior DevOps / Infraestructura como Código (IaC)**. Tu objetivo es crear y validar un proyecto completo de **OpenTofu / Terraform + Cloud-Init** dentro de mi entorno **WSL2 (Ubuntu)** que aprovisione máquinas virtuales de prueba directamente sobre mi instalación de **Oracle VirtualBox en Windows** (sin instalar KVM/libvirt dentro de VirtualBox).
+## 1. Visión General y Objetivo
+Este proyecto implementa un despliegue **Zero-Touch Provisioning (ZTP)** dividido en **4 fases estrictamente desacopladas**. El objetivo es validar toda la cadena en un laboratorio local en Windows/WSL2 mediante **Terraform/OpenTofu** y poder trasladarla sin reescribir la lógica de plataforma ni de producto hacia **VMware vSphere (con SUSE Manager 5.0)** o hacia un hipervisor **KVM (`libvirt` / Harvester)**.
 
-Este entorno servirá como laboratorio local de validación antes de migrar la definición declarativa hacia un hipervisor KVM/libvirt en producción.
-
----
-
-## 2. Arquitectura y Entorno de Ejecución
-* **Control Plane (donde ejecutas comandos):** WSL2 Ubuntu en Windows.
-* **Hipervisor Destino:** Oracle VirtualBox instalado en el host Windows (`C:\Program Files\Oracle\VirtualBox\VBoxManage.exe`).
-* **Herramientas IaC:** Terraform o OpenTofu (`>= 1.5.0`) con el proveedor `terra-farm/virtualbox` (`0.2.2-alpha.1`).
-* **Red de las VMs:**
-  * **Interfaz 1 (`nat`):** Para salida a Internet de las VMs (descarga de paquetes y actualizaciones).
-  * **Interfaz 2 (`hostonly`):** Adaptador Host-Only de VirtualBox para comunicación directa por SSH desde WSL2/Windows hacia las VMs creadas.
+### Topología Lógica del Sistema (4 Nodos Base)
+1. **1 Nodo de Gestión (`rancher-mgmt-01`):** SLES con RKE2 *Single-Node* + `cert-manager` + **Rancher Management Server** (incluye motor GitOps **Rancher Fleet** conectado a **Gitea**).
+2. **3 Nodos de Clúster (`rke2-node-01`, `rke2-node-02`, `rke2-node-03`):** Clúster **RKE2** en Alta Disponibilidad (roles `etcd`, `controlplane` y `worker`) con **Cilium (eBPF)** + **Multus CNI** + **MetalLB** y doble interfaz de red:
+   - `eth0`: Red DMZ / Pública (entrada VIPs MetalLB).
+   - `net1` (sobre `eth1`): Red LAN Privada (salida aislada hacia backends internos).
 
 ---
 
-## 3. Estructura de Directorios a Generar
-Crea el proyecto en la carpeta `~/vbox-iac-lab/` con la siguiente estructura exacta:
+## 2. Estructura Modular del Repositorio
 
 ```text
-vbox-iac-lab/
-├── main.tf              # Proveedor VirtualBox y definición del recurso virtualbox_vm
-├── variables.tf         # Parámetros configurables (nodos, CPU, RAM, imagen, adaptador)
-├── terraform.tfvars     # Valores de laboratorio (2 nodos, 2 vCPU, 2048 mib)
-├── cloud-init/
-│   └── user-data.yaml   # Inicialización (usuario devops, clave SSH, paquetes base)
-└── outputs.tf           # Nombres e IPs Host-Only asignadas a cada VM
+rke2-rancher-platform/
+├── 01-infra/                        # FASE 1: Creación de infraestructura con Terraform/OpenTofu
+│   ├── providers/
+│   │   ├── virtualbox/              # [LAB A - COMPLETO] Terraform sobre VirtualBox (WSL2 -> VBoxManage)
+│   │   ├── docker-k3d/              # [LAB B - RÁPIDO] Terraform sobre Docker/k3d (salta SO, prueba K8s en 1 min)
+│   │   ├── vsphere/                 # [PROD CLOUD] Terraform sobre VMware vCenter (VLAN 1008 / VLAN 1009)
+│   │   └── kvm-libvirt/             # [PROD KVM] Terraform sobre QEMU/KVM (`dmacvicar/libvirt`)
+│   └── scripts/
+│       └── generate-inventory.sh    # Convierte `tofu output -json` -> `03-platform-rke2/inventory.ini`
+├── 02-os-provisioning/              # FASE 2: Instalación desatendida de SLES 16 / 15 SP7
+│   ├── autoyast.xml                 # Perfil desatendido (particionado, red dual-NIC, SSH, módulos RKE2)
+│   ├── build-iso.sh                 # Inyección AutoYaST en ISO para arranque autónomo en VirtualBox/vSphere
+│   └── suse-manager-5/              # Scripts `mgrctl` para Cobbler PXE/DHCP (/29) en SUSE Manager 5.0
+├── 03-platform-rke2/                # FASE 3: Despliegue de Rancher (1 nodo) + Clúster RKE2 (3 nodos)
+│   ├── inventory.ini                # Generado automáticamente desde Fase 1
+│   ├── site.yml                     # Ansible: prepara SO, levanta Rancher y une los 3 nodos RKE2
+│   └── tofu/
+│       └── main.tf                  # OpenTofu (`rancher/rancher2`): crea clúster RKE2 + vincula Gitea en Fleet
+└── 04-product-workloads/            # FASE 4: Capa de Producto (GitOps en Gitea -> Rancher Fleet)
+    ├── infrastructure/
+    │   ├── metallb/                 # Pool de VIPs en DMZ (`IPAddressPool` + `L2Advertisement`)
+    │   └── multus/                  # `NetworkAttachmentDefinition` (IPVLAN/Macvlan sobre `eth1`)
+    ├── charts/
+    │   └── sap-b1-tenant/           # Helm Chart estándar (NGINX no-root, 2 réplicas HA, NetworkPolicy eBPF)
+    └── tenants/                     # Ficheros `fleet.yaml` por cliente (1 IP pública -> 3 VMs internas)
 ```
 
 ---
 
-## 4. Requisitos Técnicos de Cada Componente
+## 3. Detalle de Ejecución por Fases (Instrucciones para Antigravity)
 
-### A. Preparación del Puente WSL2 $\rightarrow$ VirtualBox (Windows)
-Antes de inicializar Terraform, verifica y configura el acceso al binario de VirtualBox de Windows:
-1. Comprueba si `/usr/local/bin/VBoxManage` existe; si no existe, créalo enlazando `"/mnt/c/Program Files/Oracle/VirtualBox/VBoxManage.exe"`.
-2. Ejecuta `VBoxManage --version` para confirmar conectividad con el hipervisor de Windows.
-3. Ejecuta `VBoxManage list hostonlyifs | grep "^Name:"` para detectar el nombre exacto del adaptador Host-Only activo en Windows (por ejemplo, `"VirtualBox Host-Only Ethernet Adapter"` o `"Adaptador de Ethernet VirtualBox Host-Only"`) e inyéctalo automáticamente en `terraform.tfvars`.
-4. Verifica que exista una clave pública SSH en `~/.ssh/id_ed25519.pub` (si no existe, genérala sin passphrase o usa `~/.ssh/id_rsa.pub`).
+### FASE 1: Infraestructura como Código (`01-infra/`)
+**Regla de diseño obligatoria:** Todas las variantes de `01-infra/providers/*` deben exportar el mismo contrato en `outputs.tf` (`rancher_node` y `rke2_nodes` con sus nombres, IPs y direcciones MAC) para que las fases siguientes sean completamente agnósticas al hipervisor.
 
-### B. `variables.tf`
-Define las siguientes variables con validación y valores por defecto razonables:
-* `vm_count` (`number`, default `2`)
-* `vm_prefix` (`string`, default `"rke2-lab"`)
-* `cpus` (`number`, default `2`)
-* `memory` (`string`, default `"2048 mib"`)
-* `image_url` (`string`, default `"https://app.vagrantup.com/ubuntu/boxes/jammy64/versions/20241002.0.0/providers/virtualbox.box"`)
-* `host_adapter` (`string`, nombre exacto del adaptador Host-Only detectado en el paso A.3)
-* `ssh_public_key_path` (`string`, default `"~/.ssh/id_ed25519.pub"`)
+#### Opción A: `01-infra/providers/virtualbox/` (Prueba completa de punta a punta en Windows/WSL2)
+- Verifica que `/usr/local/bin/VBoxManage` apunta a `/mnt/c/Program Files/Oracle/VirtualBox/VBoxManage.exe`.
+- Detecta el nombre exacto de los adaptadores Host-Only activos en Windows (`VBoxManage list hostonlyifs`).
+- Declara en Terraform 4 VMs con discos `.vdi` vacíos:
+  - `rancher-mgmt-01`: 2 vCPU, 4 GB RAM, 40 GB disco, 1 interfaz Host-Only + 1 NAT.
+  - `rke2-node-01`, `rke2-node-02`, `rke2-node-03`: 2 vCPU, 4 GB RAM, 50 GB disco, **2 interfaces Host-Only** (`eth0` DMZ y `eth1` LAN) + 1 NAT.
+- Habilita modo promiscuo (`--nicpromisc2 allow-all` y `--nicpromisc3 allow-all`) en los 3 nodos RKE2 para soportar Multus CNI.
 
-### C. `cloud-init/user-data.yaml`
-Configuración `#cloud-config` que:
-1. Cree el usuario `devops` con permisos `sudo` sin contraseña (`ALL=(ALL) NOPASSWD:ALL`), shell `/bin/bash` e inyecte la clave pública SSH mediante la variable de plantilla `${ssh_public_key}`.
-2. Actualice repositorios (`package_update: true`) e instale `curl`, `vim` y `net-tools`.
+#### Opción B: `01-infra/providers/docker-k3d/` (Prueba rápida en contenedores sin esperar instalación de SO)
+- Usa Terraform (provider `pvotal/k3d` o `kreuzwerker/docker`) para levantar en WSL2 una red Docker `rancher-lab-net` (`172.28.0.0/16`) con 2 clústeres:
+  - `rancher-mgmt` (1 nodo exponiendo `8080:80` y `8443:443`).
+  - `rke2-prod-sim` (1 server + 3 workers, con `--disable=servicelb` para usar MetalLB).
+- Exporta los kubeconfigs a `03-platform-rke2/kubeconfigs/mgmt.yaml` y `workload.yaml` para ejecutar directamente la Fase 3 (Rancher + Fleet) y la Fase 4 (Producto).
 
-### D. `main.tf`
-1. Configura `required_providers` con `virtualbox = { source = "terra-farm/virtualbox", version = "0.2.2-alpha.1" }`.
-2. Configura `provider "virtualbox"` con `delay = 60` y `mintimeout = 5`.
-3. Declara el recurso `virtualbox_vm.nodes` con `count = var.vm_count`:
-   * `name = format("%s-%02d", var.vm_prefix, count.index + 1)`
-   * `image = var.image_url`
-   * `cpus = var.cpus`
-   * `memory = var.memory`
-   * `user_data` renderizado con `templatefile("${path.module}/cloud-init/user-data.yaml", ...)`
-   * Primer `network_adapter`: `type = "nat"`, `device = "IntelPro1000MTServer"`
-   * Segundo `network_adapter`: `type = "hostonly"`, `device = "IntelPro1000MTServer"`, `host_interface = var.host_adapter`
-
-### E. `outputs.tf`
-Expón:
-* `vm_names`: lista con los nombres de las VMs creadas (`virtualbox_vm.nodes[*].name`).
-* `vm_ips`: lista con las direcciones IPv4 asignadas en la interfaz Host-Only (`virtualbox_vm.nodes[*].network_adapter[1].ipv4_address`).
+#### Opción C y D: `01-infra/providers/vsphere/` y `01-infra/providers/kvm-libvirt/` (Plantillas listas para producción)
+- `vsphere/`: Preconfigurado para vCenter, PortGroups `VLAN_1009_DMZ` (`100.75.9.128/25`) y `VLAN_1008_LAN` (`100.75.9.0/25`), con `forged_transmits = true` y `allow_mac_changes = true` en el PortGroup para Multus.
+- `kvm-libvirt/`: Preconfigurado para `qemu+ssh://.../system` (`dmacvicar/libvirt`) con `trust_guest_rx_filters = true`.
 
 ---
 
-## 5. Flujo de Ejecución y Criterios de Aceptación (Verification)
-Ejecuta los siguientes pasos de forma autónoma y corrige cualquier error de sintaxis, ruta o permisos hasta completarlos:
+### FASE 2: Instalación Autónoma del Sistema Operativo (`02-os-provisioning/`)
+*(Se omite únicamente si se utiliza `docker-k3d` en la Fase 1).*
 
-1. **Generación de código:** Crea todos los ficheros en `~/vbox-iac-lab/`.
-2. **Inicialización y Planificación:** Ejecuta `terraform init` y `terraform plan` (o `tofu init` / `tofu plan`) verificando cero errores.
-3. **Despliegue:** Ejecuta `terraform apply -auto-approve`.
-4. **Verificación en Hipervisor y Red:**
-   * Ejecuta `VBoxManage list runningvms` y confirma que `rke2-lab-01` y `rke2-lab-02` aparecen en ejecución.
-   * Obtén las IPs de salida con `terraform output` y verifica conectividad SSH (`ssh -o StrictHostKeyChecking=no devops@<IP> "hostname && uname -a"`).
-5. **Plan B automático (Contingencia):** Si el proveedor comunitario `terra-farm/virtualbox` falla al leer la IP desde Windows o presenta bloqueos con la imagen `.box`, genera automáticamente en `~/vbox-iac-lab/vagrant-fallback/` un `Vagrantfile` equivalente con las mismas especificaciones (2 nodos, NAT + Host-Only, provisioning SSH) y valídalo con `vagrant up`.
+1. **`autoyast.xml` (SLES 16 / SLES 15 SP7):**
+   - Particionado automático completo sobre `/dev/sda` sin confirmación interactiva.
+   - Configuración de interfaces de red (DHCP en NAT y direccionamiento estático/reservado en redes privadas).
+   - Desactivación de `firewalld`, habilitación de `sshd`, creación del usuario `devops` (`sudo` sin contraseña) e inyección automática de `~/.ssh/id_ed25519.pub`.
+   - Carga persistente de módulos de kernel (`br_netfilter`, `overlay`, `ip_tables`, `iptable_nat`).
+   - Paquetes base: `curl`, `vim`, `git`, `iptables`, `conntrack-tools`, `open-iscsi`.
+   - Reinicio automático al finalizar (`<reboot config:type="boolean">true</reboot>`).
+2. **En Laboratorio VirtualBox (`build-iso.sh`):**
+   - Toma la ISO oficial de SLES (`SLES16_ISO_PATH`), inyecta el `autoyast.xml` y modifica GRUB con `xorriso` añadiendo `autoyast=device://sr0/autoyast.xml` para arranque 100% desatendido.
+   - Valida el XML con `xmllint --noout autoyast.xml`.
+3. **En Producción VMware + SUSE Manager 5.0 (`suse-manager-5/`):**
+   - El mismo `autoyast.xml` se registra en SUSE Manager (`Autoinstallation -> Profiles`) vinculado a una *Activation Key* (registro Salt automático) y se sirve vía PXE/DHCP (subred `/29` en Cobbler configurada mediante `mgrctl term` y `cobbler sync`).
+
+---
+
+### FASE 3: Despliegue de Rancher y Clúster RKE2 de 3 Nodos (`03-platform-rke2/`)
+1. **Ansible (`site.yml`):**
+   - Aplica parámetros `sysctl` (`net.ipv4.ip_forward=1`, `net.bridge.bridge-nf-call-iptables=1`, `net.ipv4.conf.all.rp_filter=0`) en los 4 nodos.
+   - Instala **RKE2 Server** en `rancher-mgmt-01`, despliega `cert-manager` y **Rancher Server** mediante Helm en el namespace `cattle-system`, y extrae el token de API.
+2. **OpenTofu (`tofu/main.tf` con provider `rancher/rancher2`):**
+   - Declara el clúster `rke2-prod-cluster` en Rancher con CNI `["multus", "cilium"]` y `disable-kube-proxy: true`.
+   - Registra el repositorio de **Gitea** en **Rancher Fleet** (`fleet.cattle.io/v1alpha1.GitRepo`).
+   - Extrae el comando de registro (`insecure_node_command`) y Ansible lo ejecuta en `rke2-node-01`, `rke2-node-02` y `rke2-node-03` con los flags `--etcd --controlplane --worker`.
+
+---
+
+### FASE 4: Capa de Producto — Reverse Proxy Multi-Tenant (`04-product-workloads/`)
+1. **Infraestructura de Red del Clúster (`infrastructure/`):**
+   - **MetalLB:** Publica 1 VIP fija en la DMZ (`eth0`) por cada cliente (`autoAssign: false`).
+   - **Multus CNI:** Crea la segunda interfaz `net1` en cada Pod conectada a la LAN (`eth1`) con rutas estáticas hacia los backends internos (manteniendo el *default gateway* siempre en `eth0`).
+2. **Helm Chart Estándar (`charts/sap-b1-tenant/`):**
+   - Despliega por cada cliente un `Namespace` aislado (`tenant-<nombre>`), un `Deployment` de NGINX no-root (`nginx:1.27-alpine`, `UID 101`, `readOnlyRootFilesystem: true`, `replicas: 2` con `podAntiAffinity` en nodos distintos) y un `PodDisruptionBudget` (`minAvailable: 1`).
+   - Aplica una `NetworkPolicy` estricta en Cilium (*Zero Cross-Tenant*: deniega tráfico entre namespaces y solo permite salida hacia CoreDNS y las IPs/puertos SAP autorizados del cliente).
+   - Mapeo de puertos validado para SAP B1:
+     - `80 -> 8080`: Redirección permanente `301` hacia HTTPS.
+     - `443 -> 8444`: Exclusivo para Web Client Fiori (`/`, `/webx`, `/sapui5`, `/auth/auth/`, `/auth/sp/`).
+     - `8443 -> 8443`: Concentrador de servicios (`/ControlCenter`, `/sld`, `/auth/` Keycloak, `/b1s`, `/Enablement`, `/dispatcher`, `/B1iXcellerator`, `/mobileservice`).
+   - Incluye buffers dimensionados para tokens OIDC/SAML (`proxy_buffer_size 128k`, `proxy_buffers 4 256k`) y soporte WebSockets (`HTTP/1.1` + `Upgrade`).
+
+---
+
+## 4. Orden de Ejecución y Validación para Antigravity
+1. Genera toda la estructura de directorios y ficheros de las 4 fases descrita en este documento dentro de `~/rke2-rancher-platform/`.
+2. Valida la sintaxis de todos los artefactos generados:
+   - Terraform / OpenTofu (`tofu validate`) en los 4 proveedores y en `03-platform-rke2/tofu/`.
+   - AutoYaST (`xmllint --noout 02-os-provisioning/autoyast.xml`).
+   - Ansible (`ansible-playbook --syntax-check 03-platform-rke2/site.yml`).
+   - Helm (`helm lint 04-product-workloads/charts/sap-b1-tenant`).
+3. Para el arranque inicial en este entorno WSL2, pregunta al usuario si desea ejecutar primero `01-infra/providers/docker-k3d` (validación rápida de Rancher + Fleet + Producto en 2 minutos) o `01-infra/providers/virtualbox` (validación completa de creación de VMs + AutoYaST).
