@@ -1,0 +1,10 @@
+# ==============================================================================
+# Variables de entorno PRO (KVM/libvirt)
+# ==============================================================================
+
+libvirt_uri  = "qemu+ssh://root@kvm-pro.ejemplo.local/system"
+storage_pool = "default"
+bridge_dmz   = "br-dmz"
+bridge_lan   = "br-lan"
+# iso_path   = "/var/lib/libvirt/images/sles16-autoyast.iso"
+ssh_user     = "devops"

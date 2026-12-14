@@ -1,33 +1,23 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # infra-plan.sh
-# Ejecutado por Semaphore UI (`01b - Infra: Plan`).
+# Ejecutado por Semaphore UI (`01b - Infra: Plan (Dry-Run)`).
 # Ejecuta `tofu init`, `tofu validate` y `tofu plan -out=tfplan` sin aplicar cambios.
 # ==============================================================================
 set -euo pipefail
 
 REPO_ROOT="/workspace/rke2-rancher-platform"
-PROVIDER="${INFRA_PROVIDER:-gcp}"
+PROVIDER="${INFRA_PROVIDER:-virtualbox}"
+ENV_NAME="${INFRA_ENV:-test}"
 
-resolve_env_dir() {
-  case "$1" in
-    virtualbox|test)     echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/test" ;;
-    docker-k3d|test-k3d) echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/test-k3d" ;;
-    kvm-libvirt|pre)     echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/pre" ;;
-    vsphere|pro)         echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/pro" ;;
-    gcp|cloud-gcp)       echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/gcp" ;;
-    *)                   echo "${REPO_ROOT}/$1" ;;
-  esac
-}
-
-ENV_DIR="$(resolve_env_dir "${PROVIDER}")"
+ENV_DIR="${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/${PROVIDER}/${ENV_NAME}"
 
 if [[ ! -d "${ENV_DIR}" ]]; then
   echo "[ERROR] Directorio de entorno no encontrado: ${ENV_DIR}" >&2
   exit 1
 fi
 
-echo "[INFO] Generando plan de ejecución en '${ENV_DIR}'..."
+echo "[INFO] Generando plan de ejecución en '${PROVIDER}/${ENV_NAME}' (${ENV_DIR})..."
 tofu -chdir="${ENV_DIR}" init -input=false
 tofu -chdir="${ENV_DIR}" validate
 tofu -chdir="${ENV_DIR}" plan -input=false -out=tfplan

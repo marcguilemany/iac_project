@@ -1,0 +1,8 @@
+# ==============================================================================
+# Variables de entorno TEST-K3D (Docker/k3d)
+# ==============================================================================
+
+docker_host     = "unix:///var/run/docker.sock"
+network_name    = "rancher-test-net"
+network_cidr    = "172.28.0.0/16"
+network_gateway = "172.28.0.1"

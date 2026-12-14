@@ -86,10 +86,10 @@ iac_project/
 ## 4. Validación y Arranque Pendientes
 1. Generar los directorios y ficheros de las **Fases 2, 3 y 4** descritos arriba.
 2. Validar la sintaxis de todos los artefactos generados:
-   - Terraform / OpenTofu (`tofu validate`) en los entornos restantes de `01-infra/projects/rke2-rancher-platform/` (`test`, `test-k3d`, `pre`, `pro`) y en `03-platform-rke2/tofu/`.
+   - Terraform / OpenTofu (`tofu validate`) en `01-infra/projects/rke2-rancher-platform/<proveedor>/{test,pre,pro}` (empezando por `virtualbox`) y en `03-platform-rke2/tofu/`.
    - AutoYaST (`xmllint --noout 02-os-provisioning/autoyast.xml`).
    - Ansible (`ansible-playbook --syntax-check 03-platform-rke2/site.yml`).
    - Helm (`helm lint 04-product-workloads/charts/sap-b1-tenant`).
 3. Para el arranque inicial en WSL2, elegir y ejecutar:
-   - `01-infra/projects/rke2-rancher-platform/test-k3d` (validación rápida de Rancher + Fleet + Producto en Docker/k3d), o
-   - `01-infra/projects/rke2-rancher-platform/test` (validación completa de creación de VMs en VirtualBox + AutoYaST).
+   - `01-infra/projects/rke2-rancher-platform/virtualbox/test` (enfoque principal: creación de VMs en VirtualBox + AutoYaST), o
+   - `01-infra/projects/rke2-rancher-platform/docker/test` (validación rápida de Rancher + Fleet + Producto en Docker/k3d).

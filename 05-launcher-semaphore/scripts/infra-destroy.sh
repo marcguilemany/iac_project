@@ -2,25 +2,15 @@
 # ==============================================================================
 # infra-destroy.sh
 # Ejecutado por Semaphore UI (`01d - Infra: Destroy`).
-# Destruye la infraestructura del proveedor seleccionado para evitar costes.
+# Destruye la infraestructura del proveedor/entorno seleccionado.
 # ==============================================================================
 set -euo pipefail
 
 REPO_ROOT="/workspace/rke2-rancher-platform"
-PROVIDER="${INFRA_PROVIDER:-gcp}"
+PROVIDER="${INFRA_PROVIDER:-virtualbox}"
+ENV_NAME="${INFRA_ENV:-test}"
 
-resolve_env_dir() {
-  case "$1" in
-    virtualbox|test)     echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/test" ;;
-    docker-k3d|test-k3d) echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/test-k3d" ;;
-    kvm-libvirt|pre)     echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/pre" ;;
-    vsphere|pro)         echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/pro" ;;
-    gcp|cloud-gcp)       echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/gcp" ;;
-    *)                   echo "${REPO_ROOT}/$1" ;;
-  esac
-}
-
-ENV_DIR="$(resolve_env_dir "${PROVIDER}")"
+ENV_DIR="${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/${PROVIDER}/${ENV_NAME}"
 
 if [[ ! -d "${ENV_DIR}" ]]; then
   echo "[ERROR] Directorio de entorno no encontrado: ${ENV_DIR}" >&2
@@ -28,6 +18,6 @@ if [[ ! -d "${ENV_DIR}" ]]; then
 fi
 
 rm -f "${ENV_DIR}/tfplan"
-echo "[INFO] Destruyendo infraestructura en '${ENV_DIR}'..."
+echo "[INFO] Destruyendo infraestructura en '${PROVIDER}/${ENV_NAME}' (${ENV_DIR})..."
 tofu -chdir="${ENV_DIR}" init -input=false
 tofu -chdir="${ENV_DIR}" destroy -auto-approve -input=false

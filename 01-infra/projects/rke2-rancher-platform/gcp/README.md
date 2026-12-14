@@ -1,4 +1,4 @@
-# Entorno GCP — `rke2-rancher-platform` (`01-infra/projects/rke2-rancher-platform/gcp/`)
+# Entorno GCP — `rke2-rancher-platform` (`01-infra/projects/rke2-rancher-platform/gcp/{test,pre,pro}/`)
 
 Despliega la topología de 4 nodos (`rancher-mgmt-01` + `rke2-node-01..03`) en **Google Cloud Platform (GCP)** respetando exactamente el contrato común de `outputs.tf` de la Fase 1 (`rancher_node` y `rke2_nodes`).
 
@@ -13,7 +13,7 @@ Despliega la topología de 4 nodos (`rancher-mgmt-01` + `rke2-node-01..03`) en *
 ## Uso rápido
 
 ```bash
-cd 01-infra/projects/rke2-rancher-platform/gcp
+cd 01-infra/projects/rke2-rancher-platform/gcp/test
 cp terraform.tfvars.example terraform.tfvars
 # Edita terraform.tfvars con tu gcp_project_id
 
@@ -23,8 +23,8 @@ tofu plan
 tofu apply
 
 # Generar inventario Ansible para la Fase 3 usando el alias `gcp`
-cd ../../../..
-./01-infra/scripts/generate-inventory.sh gcp
+cd ../../../../..
+./01-infra/scripts/generate-inventory.sh gcp test
 ```
 
 ---

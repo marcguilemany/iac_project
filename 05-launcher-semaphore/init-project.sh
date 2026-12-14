@@ -107,7 +107,7 @@ if [[ -z "${ENV_ID}" ]]; then
   ENV_ID="$(curl -fsSL -b "${COOKIE_JAR}" -X POST "${SEMAPHORE_URL}/api/project/${PROJECT_ID}/environment" \
     -H "Content-Type: application/json" \
     -d "$(jq -n --argjson pid "${PROJECT_ID}" \
-      '{name: "Entorno Base (Seleccionar Provider)", project_id: $pid, json: "{}", env: "{\"INFRA_PROVIDER\": \"gcp\"}"}')" \
+      '{name: "Entorno Base (Seleccionar Provider)", project_id: $pid, json: "{}", env: "{\"INFRA_PROVIDER\": \"virtualbox\", \"INFRA_ENV\": \"test\"}"}')" \
     | jq -r '.id')"
 fi
 
@@ -121,15 +121,26 @@ done
 PROVIDER_SURVEY='[
   {
     "name": "INFRA_PROVIDER",
-    "title": "Proveedor / Entorno",
+    "title": "Proveedor",
     "type": "enum",
     "required": true,
     "values": [
-      {"name": "Google Cloud (gcp)", "value": "gcp"},
-      {"name": "VirtualBox (test)", "value": "virtualbox"},
-      {"name": "Docker/k3d (test-k3d)", "value": "docker-k3d"},
-      {"name": "KVM/libvirt (pre)", "value": "kvm-libvirt"},
-      {"name": "VMware vSphere (pro)", "value": "vsphere"}
+      {"name": "VirtualBox (virtualbox)", "value": "virtualbox"},
+      {"name": "Docker / k3d (docker)", "value": "docker"},
+      {"name": "KVM / libvirt (kvm)", "value": "kvm"},
+      {"name": "VMware vSphere (vmware)", "value": "vmware"},
+      {"name": "Google Cloud (gcp)", "value": "gcp"}
+    ]
+  },
+  {
+    "name": "INFRA_ENV",
+    "title": "Entorno",
+    "type": "enum",
+    "required": true,
+    "values": [
+      {"name": "TEST (test)", "value": "test"},
+      {"name": "PRE (pre)", "value": "pre"},
+      {"name": "PRO (pro)", "value": "pro"}
     ]
   }
 ]'

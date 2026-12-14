@@ -1,0 +1,17 @@
+# Copia este fichero a `terraform.tfvars` y autentica con:
+#   gcloud auth application-default login
+# o exportando GOOGLE_APPLICATION_CREDENTIALS=/ruta/a/sa-key.json
+
+gcp_project_id = "mi-proyecto-gcp-pre"
+gcp_region     = "europe-southwest1"
+gcp_zone       = "europe-southwest1-a"
+
+# Restringe a tu IP pública (ej. ["X.Y.Z.W/32"]) para mayor seguridad
+admin_source_ranges = ["0.0.0.0/0"]
+
+# Imagen oficial SUSE (alternativa gratuita: image_project = "opensuse-cloud", image_family = "opensuse-leap")
+image_project = "suse-cloud"
+image_family  = "sles-15-sp7"
+
+ssh_user            = "devops"
+ssh_public_key_path = "~/.ssh/id_ed25519.pub"

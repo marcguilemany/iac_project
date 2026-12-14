@@ -6,13 +6,13 @@ La infraestructura utiliza una arquitectura modular en **2 niveles** y **aislada
 2. **Módulo `stack/` (orquestador único por hipervisor)**: ensambla internamente las 4 capas para que el `main.tf` de cada proyecto/entorno solo tenga **un único bloque `module "stack"`**.
 
 ```text
-  projects/<proyecto>/<entorno>/main.tf
+  projects/<proyecto>/<proveedor>/<entorno>/main.tf
                  │
                  ▼
        module.<proveedor>/stack
-         ├── ../network   (VLANs / bridges / Host-Only / red Docker)
-         ├── ../image     (ISO AutoYaST / imagen base / imagen k3s)
-         ├── ../storage   (discos .vdi / volúmenes .qcow2 / Datastore)
+         ├── ../network   (VLANs / bridges / Host-Only / red Docker / VPC)
+         ├── ../image     (ISO AutoYaST / imagen base / imagen k3s / SLES GCP)
+         ├── ../storage   (discos .vdi / volúmenes .qcow2 / Datastore / pd-ssd)
          └── ../compute   (ensamblaje de VMs o clústeres k3d)
 ```
 
@@ -26,7 +26,12 @@ La infraestructura utiliza una arquitectura modular en **2 niveles** y **aislada
 │   └── gcp/             { stack, network, image, storage, compute }
 ├── projects/
 │   ├── _template/                   # Plantilla lista para copiar (README + test/pre/pro)
-│   └── rke2-rancher-platform/       # Proyecto concreto (test, test-k3d, pre, pro, gcp)
+│   └── rke2-rancher-platform/       # Proyecto concreto: <proveedor>/{test,pre,pro}
+│       ├── virtualbox/{test,pre,pro}
+│       ├── docker/{test,pre,pro}
+│       ├── kvm/{test,pre,pro}
+│       ├── vmware/{test,pre,pro}
+│       └── gcp/{test,pre,pro}
 └── scripts/
     └── generate-inventory.sh        # Convierte `tofu output -json` -> inventario Ansible
 ```
@@ -39,14 +44,14 @@ La infraestructura utiliza una arquitectura modular en **2 niveles** y **aislada
 - **Desplegar `rke2-rancher-platform`:**
 
 ```bash
-cd 01-infra/projects/rke2-rancher-platform/test
+cd 01-infra/projects/rke2-rancher-platform/virtualbox/test
 cp terraform.tfvars.example terraform.tfvars
 tofu init
 tofu validate
 tofu plan
 tofu apply
 
-# Generar inventario Ansible para la Fase 3 (acepta ruta o alias: virtualbox, docker-k3d, kvm-libvirt, vsphere, gcp)
-cd ../../../..
-./01-infra/scripts/generate-inventory.sh virtualbox
+# Generar inventario Ansible para la Fase 3 (<proveedor> <entorno>)
+cd ../../../../..
+./01-infra/scripts/generate-inventory.sh virtualbox test
 ```

@@ -10,11 +10,12 @@
 #   2. Formato genérico de `_template`: mapa `vms` (agrupa por `vm.group`).
 #
 # Uso:
-#   ./01-infra/scripts/generate-inventory.sh <proveedor|ruta_entorno> [ruta_salida_inventory]
+#   ./01-infra/scripts/generate-inventory.sh <proveedor> [entorno] [ruta_salida]
+#   ./01-infra/scripts/generate-inventory.sh <ruta_entorno> [ruta_salida]
 # Ejemplos:
-#   ./01-infra/scripts/generate-inventory.sh gcp
-#   ./01-infra/scripts/generate-inventory.sh virtualbox
-#   ./01-infra/scripts/generate-inventory.sh 01-infra/projects/rke2-rancher-platform/test
+#   ./01-infra/scripts/generate-inventory.sh virtualbox test
+#   ./01-infra/scripts/generate-inventory.sh gcp pre
+#   ./01-infra/scripts/generate-inventory.sh 01-infra/projects/rke2-rancher-platform/virtualbox/test
 # ==============================================================================
 
 set -euo pipefail
@@ -23,33 +24,32 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
 TARGET_ARG="${1:-}"
-OUTPUT_FILE="${2:-${REPO_ROOT}/03-platform-rke2/inventory.ini}"
+SECOND_ARG="${2:-}"
+THIRD_ARG="${3:-}"
+DEFAULT_OUTPUT="${REPO_ROOT}/03-platform-rke2/inventory.ini"
 
-resolve_env_dir() {
-  local arg="$1"
-  if [[ -d "${arg}" ]]; then
-    echo "${arg}"
-    return
-  fi
-  case "${arg}" in
-    virtualbox|test)      echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/test" ;;
-    docker-k3d|test-k3d)  echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/test-k3d" ;;
-    kvm-libvirt|pre)      echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/pre" ;;
-    vsphere|pro)          echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/pro" ;;
-    gcp|cloud-gcp)        echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/gcp" ;;
-    *)                    echo "${arg}" ;;
+normalize_provider() {
+  case "$1" in
+    virtualbox)        echo "virtualbox" ;;
+    docker|docker-k3d) echo "docker" ;;
+    kvm|kvm-libvirt)   echo "kvm" ;;
+    vmware|vsphere)    echo "vmware" ;;
+    gcp|cloud-gcp)     echo "gcp" ;;
+    *)                 echo "" ;;
   esac
 }
 
 usage() {
   cat <<EOF
-Uso: $0 <proveedor|directorio_entorno> [fichero_inventario_salida]
+Uso:
+  $0 <proveedor> [entorno] [fichero_inventario_salida]
+  $0 <directorio_entorno> [fichero_inventario_salida]
 
 Argumentos:
-  proveedor                 Alias rápido de Fase 1: gcp, virtualbox, docker-k3d,
-                            kvm-libvirt o vsphere.
-  directorio_entorno        O bien ruta completa al entorno del proyecto
-                            (ej. 01-infra/projects/rke2-rancher-platform/test)
+  proveedor                 virtualbox, docker, kvm, vmware o gcp
+  entorno                   test (por defecto), pre o pro
+  directorio_entorno        Ruta completa al entorno del proyecto
+                            (ej. 01-infra/projects/rke2-rancher-platform/virtualbox/test)
   fichero_inventario_salida Ruta de salida del inventario Ansible
                             (por defecto: 03-platform-rke2/inventory.ini)
 
@@ -64,7 +64,25 @@ if [[ -z "${TARGET_ARG}" || "${TARGET_ARG}" == "-h" || "${TARGET_ARG}" == "--hel
   exit 1
 fi
 
-ENV_DIR="$(resolve_env_dir "${TARGET_ARG}")"
+if [[ -d "${TARGET_ARG}" ]]; then
+  ENV_DIR="${TARGET_ARG}"
+  OUTPUT_FILE="${SECOND_ARG:-${DEFAULT_OUTPUT}}"
+else
+  PROVIDER_DIR="$(normalize_provider "${TARGET_ARG}")"
+  if [[ -n "${PROVIDER_DIR}" ]]; then
+    if [[ "${SECOND_ARG}" == "test" || "${SECOND_ARG}" == "pre" || "${SECOND_ARG}" == "pro" ]]; then
+      ENV_NAME="${SECOND_ARG}"
+      OUTPUT_FILE="${THIRD_ARG:-${DEFAULT_OUTPUT}}"
+    else
+      ENV_NAME="test"
+      OUTPUT_FILE="${SECOND_ARG:-${DEFAULT_OUTPUT}}"
+    fi
+    ENV_DIR="${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/${PROVIDER_DIR}/${ENV_NAME}"
+  else
+    ENV_DIR="${TARGET_ARG}"
+    OUTPUT_FILE="${SECOND_ARG:-${DEFAULT_OUTPUT}}"
+  fi
+fi
 
 if [[ ! -d "${ENV_DIR}" ]]; then
   echo "[ERROR] El directorio del entorno no existe: ${ENV_DIR}" >&2
