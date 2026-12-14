@@ -118,13 +118,34 @@ else
   GRUB_MAP=()
 fi
 
-# 3. Generar la ISO remasterizada conservando sectores de arranque BIOS/UEFI
+# 3. Detectar y preservar imagen El-Torito EFI oculta (SLES 16.1 la guarda fuera del árbol ISO)
+EFI_BOOT_ARGS=()
+EFI_LINE="$(xorriso -indev "${INPUT_ISO}" -report_el_torito plain 2>&1 | grep -E 'EFI image start and size:' || true)"
+if [[ -n "${EFI_LINE}" ]]; then
+  EFI_LBA="$(echo "${EFI_LINE}" | sed -n -E 's/.*size:[[:space:]]*([0-9]+)[[:space:]]*\*[[:space:]]*2048.*/\1/p')"
+  EFI_SECTORS="$(echo "${EFI_LINE}" | sed -n -E 's/.*,([[:space:]]*)([0-9]+)[[:space:]]*\*[[:space:]]*512.*/\2/p')"
+  if [[ -n "${EFI_LBA}" && -n "${EFI_SECTORS}" ]]; then
+    dd if="${INPUT_ISO}" of="${WORK_DIR}/efi.img" bs=512 skip="$((EFI_LBA * 4))" count="${EFI_SECTORS}" status=none
+    EFI_BOOT_ARGS=(
+      -map "${WORK_DIR}/efi.img" "/boot/x86_64/efi"
+      -boot_image any next
+      -boot_image any efi_path=/boot/x86_64/efi
+      -boot_image any platform_id=0xef
+      -boot_image any emul_type=no_emulation
+    )
+    echo "[INFO] Imagen EFI oculta preservada (LBA=${EFI_LBA}, sectores=${EFI_SECTORS})."
+  fi
+fi
+
+# 4. Generar la ISO remasterizada conservando sectores de arranque BIOS y UEFI
 rm -f "${OUTPUT_ISO}"
 echo "[INFO] Generando ISO desatendida en '${OUTPUT_ISO}'..."
 xorriso \
+  -return_with FAILURE 32 \
   -indev "${INPUT_ISO}" \
   -outdev "${OUTPUT_ISO}" \
   -boot_image any replay \
+  "${EFI_BOOT_ARGS[@]}" \
   -map "${WORK_DIR}/${PROFILE_NAME}" "/${PROFILE_NAME}" \
   "${GRUB_MAP[@]}"
 
