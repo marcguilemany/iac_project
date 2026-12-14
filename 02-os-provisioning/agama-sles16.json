@@ -20,7 +20,6 @@
     "drives": [
       {
         "search": "/dev/sda",
-        "spacePolicy": "delete",
         "partitions": [
           {
             "generate": "default"
