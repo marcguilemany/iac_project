@@ -59,7 +59,7 @@ trap 'rm -rf "${WORK_DIR}"' EXIT
 if [[ "${MODE}" == "agama" ]]; then
   PROFILE_SRC="${SCRIPT_DIR}/agama-sles16.json"
   PROFILE_NAME="agama-sles16.json"
-  KERNEL_ARG="inst.auto=device://sr0/${PROFILE_NAME} inst.finish=reboot plymouth.enable=0"
+  KERNEL_ARG="inst.auto=device://sr0/${PROFILE_NAME} inst.finish=reboot nomodeset plymouth.enable=0"
   sed "s|__SSH_PUB_KEY__|${SSH_PUB_KEY}|g" "${PROFILE_SRC}" > "${WORK_DIR}/${PROFILE_NAME}"
   if command -v jq >/dev/null 2>&1; then
     jq empty "${WORK_DIR}/${PROFILE_NAME}"

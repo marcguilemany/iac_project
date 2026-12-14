@@ -10,7 +10,8 @@
   "user": {
     "fullName": "DevOps Automation User",
     "userName": "devops",
-    "autologin": false
+    "password": "!",
+    "hashedPassword": true
   },
   "root": {
     "sshPublicKey": "__SSH_PUB_KEY__"
