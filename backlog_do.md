@@ -1,4 +1,6 @@
-# Especificación Maestra del Proyecto: Plataforma RKE2 + Rancher Multi-Tenant (Lab -> Cloud VMware / KVM)
+# Especificación Maestra del Proyecto: Plataforma RKE2 + Rancher Multi-Tenant (Pendiente)
+
+> **Nota:** La **Fase 1 (`01-infra/`)** y la documentación base ya están completadas y registradas en [`backlog_done.md`](backlog_done.md). Este fichero recoge exclusivamente las fases, artefactos y validaciones pendientes.
 
 ## 1. Visión General y Objetivo
 Este proyecto implementa un despliegue **Zero-Touch Provisioning (ZTP)** dividido en **4 fases estrictamente desacopladas**. El objetivo es validar toda la cadena en un laboratorio local en Windows/WSL2 mediante **Terraform/OpenTofu** y poder trasladarla sin reescribir la lógica de plataforma ni de producto hacia **VMware vSphere (con SUSE Manager 5.0)** o hacia un hipervisor **KVM (`libvirt` / Harvester)**.
@@ -11,18 +13,10 @@ Este proyecto implementa un despliegue **Zero-Touch Provisioning (ZTP)** dividid
 
 ---
 
-## 2. Estructura Modular del Repositorio
+## 2. Estructura Pendiente del Repositorio
 
 ```text
-rke2-rancher-platform/
-├── 01-infra/                        # FASE 1: Creación de infraestructura con Terraform/OpenTofu
-│   ├── providers/
-│   │   ├── virtualbox/              # [LAB A - COMPLETO] Terraform sobre VirtualBox (WSL2 -> VBoxManage)
-│   │   ├── docker-k3d/              # [LAB B - RÁPIDO] Terraform sobre Docker/k3d (salta SO, prueba K8s en 1 min)
-│   │   ├── vsphere/                 # [PROD CLOUD] Terraform sobre VMware vCenter (VLAN 1008 / VLAN 1009)
-│   │   └── kvm-libvirt/             # [PROD KVM] Terraform sobre QEMU/KVM (`dmacvicar/libvirt`)
-│   └── scripts/
-│       └── generate-inventory.sh    # Convierte `tofu output -json` -> `03-platform-rke2/inventory.ini`
+iac_project/
 ├── 02-os-provisioning/              # FASE 2: Instalación desatendida de SLES 16 / 15 SP7
 │   ├── autoyast.xml                 # Perfil desatendido (particionado, red dual-NIC, SSH, módulos RKE2)
 │   ├── build-iso.sh                 # Inyección AutoYaST en ISO para arranque autónomo en VirtualBox/vSphere
@@ -43,30 +37,7 @@ rke2-rancher-platform/
 
 ---
 
-## 3. Detalle de Ejecución por Fases (Instrucciones para Antigravity)
-
-### FASE 1: Infraestructura como Código (`01-infra/`)
-**Regla de diseño obligatoria:** Todas las variantes de `01-infra/providers/*` deben exportar el mismo contrato en `outputs.tf` (`rancher_node` y `rke2_nodes` con sus nombres, IPs y direcciones MAC) para que las fases siguientes sean completamente agnósticas al hipervisor.
-
-#### Opción A: `01-infra/providers/virtualbox/` (Prueba completa de punta a punta en Windows/WSL2)
-- Verifica que `/usr/local/bin/VBoxManage` apunta a `/mnt/c/Program Files/Oracle/VirtualBox/VBoxManage.exe`.
-- Detecta el nombre exacto de los adaptadores Host-Only activos en Windows (`VBoxManage list hostonlyifs`).
-- Declara en Terraform 4 VMs con discos `.vdi` vacíos:
-  - `rancher-mgmt-01`: 2 vCPU, 4 GB RAM, 40 GB disco, 1 interfaz Host-Only + 1 NAT.
-  - `rke2-node-01`, `rke2-node-02`, `rke2-node-03`: 2 vCPU, 4 GB RAM, 50 GB disco, **2 interfaces Host-Only** (`eth0` DMZ y `eth1` LAN) + 1 NAT.
-- Habilita modo promiscuo (`--nicpromisc2 allow-all` y `--nicpromisc3 allow-all`) en los 3 nodos RKE2 para soportar Multus CNI.
-
-#### Opción B: `01-infra/providers/docker-k3d/` (Prueba rápida en contenedores sin esperar instalación de SO)
-- Usa Terraform (provider `pvotal/k3d` o `kreuzwerker/docker`) para levantar en WSL2 una red Docker `rancher-lab-net` (`172.28.0.0/16`) con 2 clústeres:
-  - `rancher-mgmt` (1 nodo exponiendo `8080:80` y `8443:443`).
-  - `rke2-prod-sim` (1 server + 3 workers, con `--disable=servicelb` para usar MetalLB).
-- Exporta los kubeconfigs a `03-platform-rke2/kubeconfigs/mgmt.yaml` y `workload.yaml` para ejecutar directamente la Fase 3 (Rancher + Fleet) y la Fase 4 (Producto).
-
-#### Opción C y D: `01-infra/providers/vsphere/` y `01-infra/providers/kvm-libvirt/` (Plantillas listas para producción)
-- `vsphere/`: Preconfigurado para vCenter, PortGroups `VLAN_1009_DMZ` (`100.75.9.128/25`) y `VLAN_1008_LAN` (`100.75.9.0/25`), con `forged_transmits = true` y `allow_mac_changes = true` en el PortGroup para Multus.
-- `kvm-libvirt/`: Preconfigurado para `qemu+ssh://.../system` (`dmacvicar/libvirt`) con `trust_guest_rx_filters = true`.
-
----
+## 3. Detalle de Ejecución por Fases Pendientes
 
 ### FASE 2: Instalación Autónoma del Sistema Operativo (`02-os-provisioning/`)
 *(Se omite únicamente si se utiliza `docker-k3d` en la Fase 1).*
@@ -112,11 +83,13 @@ rke2-rancher-platform/
 
 ---
 
-## 4. Orden de Ejecución y Validación para Antigravity
-1. Genera toda la estructura de directorios y ficheros de las 4 fases descrita en este documento dentro de `~/rke2-rancher-platform/`.
-2. Valida la sintaxis de todos los artefactos generados:
-   - Terraform / OpenTofu (`tofu validate`) en los 4 proveedores y en `03-platform-rke2/tofu/`.
+## 4. Validación y Arranque Pendientes
+1. Generar los directorios y ficheros de las **Fases 2, 3 y 4** descritos arriba.
+2. Validar la sintaxis de todos los artefactos generados:
+   - Terraform / OpenTofu (`tofu validate`) en los 4 entornos de `01-infra/projects/rke2-rancher-platform/` (`test`, `test-k3d`, `pre`, `pro`) y en `03-platform-rke2/tofu/`.
    - AutoYaST (`xmllint --noout 02-os-provisioning/autoyast.xml`).
    - Ansible (`ansible-playbook --syntax-check 03-platform-rke2/site.yml`).
    - Helm (`helm lint 04-product-workloads/charts/sap-b1-tenant`).
-3. Para el arranque inicial en este entorno WSL2, pregunta al usuario si desea ejecutar primero `01-infra/providers/docker-k3d` (validación rápida de Rancher + Fleet + Producto en 2 minutos) o `01-infra/providers/virtualbox` (validación completa de creación de VMs + AutoYaST).
+3. Para el arranque inicial en WSL2, elegir y ejecutar:
+   - `01-infra/projects/rke2-rancher-platform/test-k3d` (validación rápida de Rancher + Fleet + Producto en Docker/k3d), o
+   - `01-infra/projects/rke2-rancher-platform/test` (validación completa de creación de VMs en VirtualBox + AutoYaST).
