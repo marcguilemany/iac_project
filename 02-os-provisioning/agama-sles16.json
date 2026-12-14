@@ -17,16 +17,49 @@
     "sshPublicKey": "__SSH_PUB_KEY__"
   },
   "storage": {
+    "boot": {
+      "configure": true
+    },
     "drives": [
       {
-        "search": "/dev/sda",
+        "search": {
+          "condition": {
+            "name": "/dev/sda"
+          },
+          "ifNotFound": "error"
+        },
         "partitions": [
           {
-            "generate": "default"
+            "filesystem": {
+              "mountOptions": [],
+              "path": "/",
+              "reuseIfPossible": false,
+              "type": {
+                "btrfs": {
+                  "snapshots": true
+                }
+              }
+            }
+          },
+          {
+            "filesystem": {
+              "mountOptions": [],
+              "path": "swap",
+              "reuseIfPossible": false,
+              "type": "swap"
+            }
+          },
+          {
+            "delete": true,
+            "search": {
+              "ifNotFound": "skip"
+            }
           }
         ]
       }
-    ]
+    ],
+    "mdRaids": [],
+    "volumeGroups": []
   },
   "software": {
     "patterns": [
