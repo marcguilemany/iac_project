@@ -27,7 +27,7 @@ SYMLINK_VALID="true"
 HOSTONLY_ADAPTERS=()
 while IFS= read -r adapter; do
   [[ -n "${adapter}" ]] && HOSTONLY_ADAPTERS+=("${adapter}")
-done < <("${VBOX_BIN}" list hostonlyifs | tr -d '\r' | awk -F': *' '/^Name:/ {print $2}')
+done < <("${VBOX_BIN}" list hostonlyifs | tr -d '\r' | sed -n 's/^Name:[[:space:]]*//p')
 
 if [[ "${#HOSTONLY_ADAPTERS[@]}" -eq 0 && ( -z "${OVERRIDE_DMZ}" || -z "${OVERRIDE_LAN}" ) ]]; then
   echo "[ERROR] No se detectaron adaptadores Host-Only en VirtualBox." >&2
@@ -43,7 +43,7 @@ else
   LAN_ADAPTER="${DMZ_ADAPTER}"
 fi
 
-DEFAULT_FOLDER="$("${VBOX_BIN}" list systemproperties | tr -d '\r' | awk -F': *' '/^Default machine folder:/ {print $2}')"
+DEFAULT_FOLDER="$("${VBOX_BIN}" list systemproperties | tr -d '\r' | sed -n 's/^Default machine folder:[[:space:]]*//p')"
 
 jq -n \
   --arg vbox_bin "${VBOX_BIN}" \
