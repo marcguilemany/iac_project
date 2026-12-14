@@ -36,8 +36,66 @@ iac_project/
 ```
 
 ---
+## Añadido Manual ##
+
+## Objetivo
+Añadir dos capacidades adicionales a `~/rke2-rancher-platform/` manteniendo el aislamiento estricto entre capas:
+1. **Interfaz Web de Orquestación (`05-launcher-semaphore/`):** Desplegar **Semaphore UI** sobre Docker en WSL2 para lanzar de forma visual (con botones, inventarios y almacén de claves) los despliegues de Terraform/OpenTofu (Fase 1) y Ansible (Fase 3), dejando la Fase 4 (GitOps) a **Rancher Fleet**.
+2. **Proveedor Cloud (`01-infra/providers/gcp/`):** Añadir **Google Cloud Platform (GCP)** como cuarto proveedor de Fase 1 (`virtualbox`, `docker-k3d`, `vsphere`, `kvm-libvirt`, **`gcp`**) cumpliendo exactamente el mismo contrato `outputs.tf` para probar el despliegue completo en nube pública.
+
+---
+
+## Parte 1: Lanzador Web con Semaphore UI (`05-launcher-semaphore/`)
+
+### 1.1. Despliegue Docker (`docker-compose.yml`)
+Crea `05-launcher-semaphore/docker-compose.yml` con:
+- **Servicio `semaphore` (`semaphoreui/semaphore:latest`):**
+  - Puerto expuesto: `3000:3000` (`http://localhost:3000`).
+  - Base de datos embebida BoltDB (o SQLite) persistida en volumen local `./data/` para no necesitar levantar otro contenedor de base de datos en laboratorio.
+  - Volumen montado de tu repositorio: `../:/workspace/rke2-rancher-platform` y tus claves SSH `~/.ssh:/root/.ssh:ro`.
+  - Imagen o `Dockerfile` extendido ligero que incluya los binarios `tofu` (OpenTofu), `terraform`, `ansible-playbook` y `kubectl` listos para ejecutar tareas directamente desde la interfaz web.
+
+### 1.2. Configuración de Proyectos y Plantillas en Semaphore UI
+Documenta e inicializa (vía API de Semaphore o guía rápida) un proyecto llamado **`RKE2-Rancher-Platform`** con:
+- **Key Store:** Clave SSH privada (`id_ed25519`) y credenciales de nube/vCenter.
+- **Inventory:** Apuntando dinámicamente a `03-platform-rke2/inventory.ini` generado por la Fase 1.
+- **Task Templates (Botones en UI):**
+  1. `01 - Infra: Apply (Seleccionar Provider)` -> Ejecuta `tofu init && tofu apply -auto-approve` en `01-infra/providers/<provider>` y corre `generate-inventory.sh`.
+  2. `01 - Infra: Destroy` -> Ejecuta `tofu destroy -auto-approve` para limpiar recursos y evitar costes en cloud.
+  3. `03 - Platform: Bootstrap Rancher & RKE2` -> Ejecuta `ansible-playbook -i inventory.ini site.yml`[cite: 1].
+
+---
+
+## Parte 2: Proveedor Google Cloud (`01-infra/providers/gcp/`)
+
+### 2.1. Arquitectura de Red y Cómputo en GCP
+Crea el módulo `01-infra/providers/gcp/` (`main.tf`, `variables.tf`, `outputs.tf`, `terraform.tfvars.example`) respetando la misma topología de 4 nodos y doble red:
+1. **Redes VPC (Simulando VLAN 1009 DMZ y VLAN 1008 LAN):**
+   - `vpc-dmz` + subred `10.109.0.0/24` (equivale a VLAN 1009 DMZ) con reglas de firewall permitiendo `22/tcp`, `80/tcp`, `443/tcp`, `6443/tcp`, `8443/tcp` y `50000/tcp`[cite: 1, 2].
+   - `vpc-lan` + subred `10.108.0.0/24` (equivale a VLAN 1008 LAN privada) con tráfico interno abierto entre nodos y hacia backends[cite: 1].
+2. **Máquinas Virtuales (`google_compute_instance`):**
+   - **`rancher-mgmt-01`:** `e2-standard-2` (2 vCPU, 8 GB RAM), imagen SLES 15 SP7 (`suse-cloud/sles-15-sp7`) o openSUSE Leap, disco SSD 40 GB, 1 interfaz en `vpc-lan` (con IP externa efímera opcional para acceso desde WSL2/Semaphore).
+   - **`rke2-node-01`, `rke2-node-02`, `rke2-node-03`:** `e2-standard-2` (2 vCPU, 8 GB RAM), disco SSD 50 GB, **2 interfaces de red** (`nic0` en `vpc-dmz` y `nic1` en `vpc-lan`) y `can_ip_forward = true` (obligatorio en GCP para que Cilium y MetalLB/Alias IPs enruten tráfico entre Pods).
+   - Inyección automática de la clave pública SSH (`~/.ssh/id_ed25519.pub`) mediante `metadata.ssh-keys` para que Ansible entre directo sin contraseña (en cloud pública se omite la Fase 2 de AutoYaST porque GCP arranca directamente desde la imagen oficial de SUSE).
+
+### 2.2. Contrato de Salida (`outputs.tf`) Estándar
+Debe exportar exactamente las mismas estructuras que `virtualbox`, `vsphere` y `kvm-libvirt` (`rancher_node` y `rke2_nodes` con `name`, `ip_dmz`, `ip_lan`, `mac_dmz`) para que `01-infra/scripts/generate-inventory.sh` genere el `inventory.ini` sin modificar ni una línea de la Fase 3.
+
+### 2.3. Nota Técnica sobre Multus / VIPs en GCP
+- En nube pública (GCP), las redes VPC son capa 3 (no permiten ARP gratuito L2 tradicional como en VMware/KVM). Documenta en el `README.md` de `gcp/` que para publicar VIPs de clientes en GCP se utilizan **Alias IP Ranges** en `nic0` o un **Network Load Balancer (Passthrough)** apuntando a los 3 nodos RKE2, manteniendo intacto el Helm Chart del producto en Fase 4.
+
+---
+
+## Tareas para Antigravity
+1. Crea `05-launcher-semaphore/` con su `Dockerfile` (con `tofu`, `ansible` y `kubectl` preinstalados) y `docker-compose.yml`, validando con `docker compose config`.
+2. Crea `01-infra/providers/gcp/` con todos sus ficheros Terraform/OpenTofu y valida la sintaxis con `tofu validate` (o `terraform validate`).
+3. Actualiza `01-infra/scripts/generate-inventory.sh` para que acepte `gcp` como argumento (`./generate-inventory.sh gcp`) además de `virtualbox`, `vsphere` y `kvm-libvirt`.
+
 
 ## 3. Detalle de Ejecución por Fases Pendientes
+
+
+
 
 ### FASE 2: Instalación Autónoma del Sistema Operativo (`02-os-provisioning/`)
 *(Se omite únicamente si se utiliza `docker-k3d` en la Fase 1).*
