@@ -6,8 +6,8 @@ Este directorio despliega **Semaphore UI** en Docker sobre WSL2 para ejecutar de
 - `Dockerfile`: extiende `semaphoreui/semaphore:latest` añadiendo `tofu` (OpenTofu + alias `terraform`), `ansible-playbook`, `kubectl`, `jq` y `openssh-client`.
 - `docker-compose.yml`: levanta Semaphore UI en `http://localhost:3000` con base de datos embebida **SQLite** persistida en `./data/`, el repositorio montado en `/workspace/rke2-rancher-platform` y las claves SSH del host en modo solo lectura.
 - `.env.example`: variables de entorno configurables (usuario admin, contraseña y clave de cifrado).
-- `init-project.sh`: inicializa automáticamente mediante la API de Semaphore el proyecto `RKE2-Rancher-Platform`, su Key Store, inventario dinámico y las 3 plantillas de tareas.
-- `scripts/infra-apply.sh` y `scripts/infra-destroy.sh`: wrappers ejecutados por las Task Templates de Fase 1.
+- `init-project.sh`: inicializa o actualiza (de forma idempotente) mediante la API de Semaphore el proyecto `RKE2-Rancher-Platform`, su Key Store, inventario dinámico y las 5 plantillas de tareas (`Init & Validate`, `Plan`, `Apply`, `Destroy`, `Bootstrap`).
+- `scripts/infra-{init,plan,apply,destroy}.sh`: wrappers ejecutados por las Task Templates de Fase 1.
 
 ---
 
@@ -41,7 +41,9 @@ Una vez levantado Semaphore UI:
    - Añade credenciales de nube (por ejemplo, JSON de Service Account de GCP o credenciales de vCenter) como *Variable Group* o *Key Store* según el proveedor.
 3. **Repositories:** apunta a `/workspace/rke2-rancher-platform` (rama `main`).
 4. **Inventory:** crea un inventario de tipo **File** apuntando a `03-platform-rke2/inventory.ini` (generado dinámicamente por Fase 1).
-5. **Task Templates:**
-   - **`01 - Infra: Apply (Seleccionar Provider)`**: ejecuta `05-launcher-semaphore/scripts/infra-apply.sh` (`tofu init && tofu apply -auto-approve` + `01-infra/scripts/generate-inventory.sh`).
-   - **`01 - Infra: Destroy`**: ejecuta `05-launcher-semaphore/scripts/infra-destroy.sh` (`tofu destroy -auto-approve`).
+5. **Task Templates (flujo `Init → Plan → Apply → Destroy`):**
+   - **`01a - Infra: Init & Validate`**: ejecuta `05-launcher-semaphore/scripts/infra-init.sh` (`tofu init && tofu validate`).
+   - **`01b - Infra: Plan (Dry-Run)`**: ejecuta `05-launcher-semaphore/scripts/infra-plan.sh` (`tofu init && tofu validate && tofu plan -out=tfplan`).
+   - **`01c - Infra: Apply (Aplica Plan)`**: ejecuta `05-launcher-semaphore/scripts/infra-apply.sh` (aplica el `tfplan` generado y corre `01-infra/scripts/generate-inventory.sh`).
+   - **`01d - Infra: Destroy`**: ejecuta `05-launcher-semaphore/scripts/infra-destroy.sh` (`tofu destroy -auto-approve`).
    - **`03 - Platform: Bootstrap Rancher & RKE2`**: ejecuta `ansible-playbook -i 03-platform-rke2/inventory.ini 03-platform-rke2/site.yml`.

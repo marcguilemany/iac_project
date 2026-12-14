@@ -48,7 +48,7 @@ Implementada con una **arquitectura modular en 2 niveles** (`modules/<proveedor>
 - Módulos atómicos `network`, `image`, `storage`, `compute` y orquestador `stack` sobre `hashicorp/google`.
 - Redes `vpc-dmz` (`10.109.0.0/24`, puertos `22/80/443/6443/8443/50000`) y `vpc-lan` (`10.108.0.0/24`, tráfico interno abierto).
 - Topología de 4 nodos `e2-standard-2` con discos `pd-ssd` (`rancher-mgmt-01` 40 GB en `vpc-lan`; `rke2-node-01..03` 50 GB dual-NIC con `can_ip_forward = true`), imagen SLES 15 SP7 / openSUSE Leap e inyección de clave SSH en `metadata.ssh-keys`.
-- Contrato estándar en `outputs.tf` (`rancher_node`, `rke2_nodes`) y `README.md` con nota técnica sobre Multus/VIPs en GCP (Alias IP Ranges y External Passthrough NLB).
+- Contrato estándar en `outputs.tf` (`rancher_node`, `rke2_nodes`) y `README.md` con nota técnica sobre Multus/VIPs en GCP (Alias IP Ranges y External Passthrough NLB). Validado con `tofu init -backend=false && tofu validate`.
 - Actualización de `01-infra/scripts/generate-inventory.sh` para aceptar alias directos de proveedor (`gcp`, `virtualbox`, `docker-k3d`, `kvm-libvirt`, `vsphere`) además de rutas completas.
 
 ---
@@ -56,5 +56,5 @@ Implementada con una **arquitectura modular en 2 niveles** (`modules/<proveedor>
 ## Lanzador Web de Orquestación — Semaphore UI (`05-launcher-semaphore/`)
 - `05-launcher-semaphore/Dockerfile`: imagen basada en `semaphoreui/semaphore:latest` con `tofu` (y alias `terraform`), `ansible-playbook`, `kubectl`, `jq` y `openssh-client`.
 - `05-launcher-semaphore/docker-compose.yml` y `.env.example`: puerto `3000:3000` (configurable con `SEMAPHORE_PORT`), SQLite persistido en `./data/`, montaje del repositorio en `/workspace/rke2-rancher-platform` y claves SSH en solo lectura. Validado con `docker compose config`.
-- `05-launcher-semaphore/init-project.sh` y scripts `scripts/infra-apply.sh`, `scripts/infra-destroy.sh`: inicialización vía API del proyecto `RKE2-Rancher-Platform`, Key Store, inventario dinámico `03-platform-rke2/inventory.ini` y las 3 Task Templates (`01 - Infra: Apply`, `01 - Infra: Destroy`, `03 - Platform: Bootstrap Rancher & RKE2`).
+- `05-launcher-semaphore/init-project.sh` y scripts `scripts/infra-{init,plan,apply,destroy}.sh`: inicialización idempotente vía API del proyecto `RKE2-Rancher-Platform`, Key Store, inventario dinámico `03-platform-rke2/inventory.ini` y las 5 Task Templates (`01a Init & Validate`, `01b Plan`, `01c Apply`, `01d Destroy`, `03 Bootstrap`).
 - Documentación de despliegue y uso en `05-launcher-semaphore/README.md`.

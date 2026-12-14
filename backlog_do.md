@@ -86,7 +86,7 @@ iac_project/
 ## 4. Validación y Arranque Pendientes
 1. Generar los directorios y ficheros de las **Fases 2, 3 y 4** descritos arriba.
 2. Validar la sintaxis de todos los artefactos generados:
-   - Terraform / OpenTofu (`tofu validate`) en los 5 entornos de `01-infra/projects/rke2-rancher-platform/` (`test`, `test-k3d`, `pre`, `pro`, `gcp`) y en `03-platform-rke2/tofu/`.
+   - Terraform / OpenTofu (`tofu validate`) en los entornos restantes de `01-infra/projects/rke2-rancher-platform/` (`test`, `test-k3d`, `pre`, `pro`) y en `03-platform-rke2/tofu/`.
    - AutoYaST (`xmllint --noout 02-os-provisioning/autoyast.xml`).
    - Ansible (`ansible-playbook --syntax-check 03-platform-rke2/site.yml`).
    - Helm (`helm lint 04-product-workloads/charts/sap-b1-tenant`).
