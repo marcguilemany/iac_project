@@ -1,0 +1,48 @@
+# ==============================================================================
+# Tenant Fleet — Europa (CPD G): argdemo
+# Consolida 1 VIP pública en VLAN 1009 DMZ -> 3 VMs SAP B1 internas en LAN
+# ==============================================================================
+defaultNamespace: tenant-argdemo
+helm:
+  chart: ../../../charts/sap-b1-tenant
+  releaseName: sap-b1-argdemo
+  values:
+    tenant:
+      name: "argdemo"
+      region: "europa"
+      domain: "argdemo.sapb1.example.com"
+      createNamespace: false
+    replicaCount: 2
+    service:
+      loadBalancerIP: "100.72.9.140"
+    multus:
+      enabled: true
+      networkAttachmentDefinition: "default/lan-sap-europa"
+    tls:
+      secretName: "argdemo-tls"
+      internalCaSecretName: "sap-internal-ca"
+    backends:
+      webClient:
+        host: "10.234.104.10"
+        port: 443
+      sld:
+        host: "10.234.104.11"
+        port: 40000
+      keycloak:
+        host: "10.234.104.11"
+        port: 40020
+      serviceLayer:
+        host: "10.234.104.11"
+        port: 50000
+      analytics:
+        host: "10.234.104.11"
+        port: 40003
+      mobileService:
+        host: "10.234.104.11"
+        port: 40005
+      bas:
+        host: "10.234.104.12"
+        port: 8100
+      b1i:
+        host: "10.234.104.12"
+        port: 8443

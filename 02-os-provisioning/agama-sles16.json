@@ -1,0 +1,77 @@
+{
+  "product": {
+    "id": "SLES"
+  },
+  "localization": {
+    "language": "en_US.UTF-8",
+    "keyboard": "es",
+    "timezone": "Europe/Madrid"
+  },
+  "user": {
+    "fullName": "DevOps Automation User",
+    "userName": "devops",
+    "autologin": false
+  },
+  "root": {
+    "sshPublicKey": "__SSH_PUB_KEY__"
+  },
+  "storage": {
+    "drives": [
+      {
+        "search": "/dev/sda",
+        "ptableType": "gpt",
+        "partitions": [
+          {
+            "filesystem": {
+              "path": "/boot/efi",
+              "type": "vfat"
+            },
+            "size": {
+              "min": "512 MiB",
+              "max": "512 MiB"
+            }
+          },
+          {
+            "filesystem": {
+              "path": "/",
+              "type": "xfs"
+            },
+            "size": {
+              "min": "20 GiB"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "software": {
+    "patterns": [
+      "minimal_base",
+      "enhanced_base"
+    ],
+    "packages": [
+      "NetworkManager",
+      "chrony",
+      "conntrack-tools",
+      "curl",
+      "git",
+      "iptables",
+      "open-iscsi",
+      "openssh",
+      "python3",
+      "sudo",
+      "tar",
+      "vim",
+      "xfsprogs"
+    ]
+  },
+  "scripts": {
+    "post": [
+      {
+        "name": "prepare-rke2-node",
+        "chroot": true,
+        "body": "#!/bin/bash\nset -euo pipefail\n\ninstall -d -m 0700 -o devops -g users /home/devops/.ssh\nprintf '%s\\n' '__SSH_PUB_KEY__' > /home/devops/.ssh/authorized_keys\nchown devops:users /home/devops/.ssh/authorized_keys\nchmod 0600 /home/devops/.ssh/authorized_keys\n\ncat <<'EOF' > /etc/sudoers.d/90-devops-nopasswd\ndevops ALL=(ALL) NOPASSWD: ALL\nEOF\nchmod 0440 /etc/sudoers.d/90-devops-nopasswd\n\ncat <<'EOF' > /etc/modules-load.d/99-rke2.conf\nbr_netfilter\noverlay\nip_tables\niptable_nat\nEOF\n\ncat <<'EOF' > /etc/sysctl.d/99-rke2.conf\nnet.ipv4.ip_forward = 1\nnet.bridge.bridge-nf-call-iptables = 1\nnet.bridge.bridge-nf-call-ip6tables = 1\nnet.ipv4.conf.all.rp_filter = 0\nnet.ipv4.conf.default.rp_filter = 0\nEOF\n\nmkdir -p /etc/NetworkManager/conf.d\ncat <<'EOF' > /etc/NetworkManager/conf.d/rke2-canal.conf\n[keyfile]\nunmanaged-devices=interface-name:cali*;interface-name:flannel*;interface-name:lxc*;interface-name:cilium*\nEOF\n\nsystemctl enable sshd NetworkManager chronyd iscsid\nsystemctl disable firewalld 2>/dev/null || true\n"
+      }
+    ]
+  }
+}

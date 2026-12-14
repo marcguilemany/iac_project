@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "sap-b1-tenant.fullname" . }}-lb
+  namespace: {{ include "sap-b1-tenant.namespace" . }}
+  labels:
+    {{- include "sap-b1-tenant.labels" . | nindent 4 }}
+  annotations:
+    metallb.universe.tf/loadBalancerIPs: {{ .Values.service.loadBalancerIP | quote }}
+    {{- with .Values.service.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  externalTrafficPolicy: Local
+  selector:
+    {{- include "sap-b1-tenant.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: {{ .Values.containerPorts.http }}
+      protocol: TCP
+    - name: https-webclient
+      port: 443
+      targetPort: {{ .Values.containerPorts.webclientHttps }}
+      protocol: TCP
+    - name: https-platform
+      port: 8443
+      targetPort: {{ .Values.containerPorts.platformHttps }}
+      protocol: TCP

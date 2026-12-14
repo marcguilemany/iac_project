@@ -1,0 +1,48 @@
+# ==============================================================================
+# Tenant Fleet — USA (CPD W): piloto-us
+# Consolida 1 VIP pública en VLAN 1009 DMZ -> 3 VMs SAP B1 internas en LAN
+# ==============================================================================
+defaultNamespace: tenant-piloto-us
+helm:
+  chart: ../../../charts/sap-b1-tenant
+  releaseName: sap-b1-piloto-us
+  values:
+    tenant:
+      name: "piloto-us"
+      region: "usa"
+      domain: "piloto-us.sapb1.example.com"
+      createNamespace: false
+    replicaCount: 2
+    service:
+      loadBalancerIP: "100.75.9.140"
+    multus:
+      enabled: true
+      networkAttachmentDefinition: "default/lan-sap-usa"
+    tls:
+      secretName: "piloto-us-tls"
+      internalCaSecretName: "sap-internal-ca"
+    backends:
+      webClient:
+        host: "10.255.96.10"
+        port: 443
+      sld:
+        host: "10.255.96.11"
+        port: 40000
+      keycloak:
+        host: "10.255.96.11"
+        port: 40020
+      serviceLayer:
+        host: "10.255.96.11"
+        port: 50000
+      analytics:
+        host: "10.255.96.11"
+        port: 40003
+      mobileService:
+        host: "10.255.96.11"
+        port: 40005
+      bas:
+        host: "10.255.96.12"
+        port: 8100
+      b1i:
+        host: "10.255.96.12"
+        port: 8443

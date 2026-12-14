@@ -20,6 +20,8 @@ terraform.rc
 # Artefactos generados localmente (kubeconfigs, inventarios, discos VM, ISOs)
 03-platform-rke2/kubeconfigs/*.yaml
 03-platform-rke2/inventory.ini
+03-platform-rke2/tofu/generated/
+docs/autoinst.xml
 **/*.vdi
 **/*.vmdk
 **/*.qcow2

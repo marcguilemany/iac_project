@@ -1,0 +1,9 @@
+{{- if .Values.tenant.createNamespace }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ include "sap-b1-tenant.namespace" . }}
+  labels:
+    {{- include "sap-b1-tenant.labels" . | nindent 4 }}
+    pod-security.kubernetes.io/enforce: restricted
+{{- end }}

@@ -1,0 +1,12 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "sap-b1-tenant.fullname" . }}-pdb
+  namespace: {{ include "sap-b1-tenant.namespace" . }}
+  labels:
+    {{- include "sap-b1-tenant.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "sap-b1-tenant.selectorLabels" . | nindent 6 }}

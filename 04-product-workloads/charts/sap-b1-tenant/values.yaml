@@ -1,0 +1,100 @@
+# ==============================================================================
+# Valores por defecto del Helm Chart `sap-b1-tenant`
+# Toda variable utilizada en templates/ está documentada aquí.
+# ==============================================================================
+
+tenant:
+  # Identificador corto del cliente (genera el namespace `tenant-<name>`)
+  name: "demo"
+  # Región / CPD ("europa" o "usa")
+  region: "europa"
+  # Dominio público FQDN expuesto al cliente (SNI TLS)
+  domain: "sapb1-demo.example.com"
+  # Crear el Namespace desde el chart (desactivar si Fleet ya crea el targetNamespace)
+  createNamespace: false
+
+replicaCount: 2
+
+image:
+  repository: nginx
+  tag: "1.27-alpine"
+  pullPolicy: IfNotPresent
+
+# Puertos internos no privilegiados (>= 1024) para NGINX sin privilegios (UID 101)
+containerPorts:
+  http: 8080
+  webclientHttps: 8444
+  platformHttps: 8443
+
+# Exposición externa consolidada en 1 única VIP fija en DMZ (MetalLB)
+service:
+  type: LoadBalancer
+  loadBalancerIP: "100.72.9.140"
+  annotations: {}
+
+# Segunda interfaz Multus conectada a la VLAN LAN privada hacia los backends SAP
+multus:
+  enabled: true
+  networkAttachmentDefinition: "default/lan-sap-europa"
+
+# Referencias a Secrets TLS en Kubernetes (nunca commitear .crt/.key en Git)
+tls:
+  secretName: "sap-b1-tls"
+  # Secret opcional con CA interna de SAP B1 para verificar TLS contra backends
+  internalCaSecretName: ""
+
+# Backends internos SAP Business One del cliente (1 IP pública -> hasta 3 VMs internas)
+backends:
+  # VM Web Client Fiori (:443)
+  webClient:
+    host: "10.234.104.10"
+    port: 443
+  # VM SLD / Keycloak / Service Layer / Analytics / Mobile
+  sld:
+    host: "10.234.104.11"
+    port: 40000
+  keycloak:
+    host: "10.234.104.11"
+    port: 40020
+  serviceLayer:
+    host: "10.234.104.11"
+    port: 50000
+  analytics:
+    host: "10.234.104.11"
+    port: 40003
+  mobileService:
+    host: "10.234.104.11"
+    port: 40005
+  # VM BAS / B1i Integration Framework
+  bas:
+    host: "10.234.104.12"
+    port: 8100
+  b1i:
+    host: "10.234.104.12"
+    port: 8443
+
+# Parámetros NGINX validados para OIDC/SAML y Service Layer
+nginx:
+  clientMaxBodySize: "100M"
+  proxyBufferSize: "128k"
+  proxyBuffers: "4 256k"
+  proxyBusyBuffersSize: "256k"
+  serviceLayerTimeout: "300s"
+  proxySslVerify: "off"
+
+# Recursos y disponibilidad (HA)
+resources:
+  requests:
+    cpu: "100m"
+    memory: "128Mi"
+  limits:
+    cpu: "500m"
+    memory: "512Mi"
+
+pdb:
+  minAvailable: 1
+
+# Política de red Zero Cross-Tenant (Cilium)
+networkPolicy:
+  enabled: true
+  dnsNamespace: "kube-system"

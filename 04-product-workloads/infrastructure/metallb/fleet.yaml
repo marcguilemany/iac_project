@@ -1,0 +1,9 @@
+# ==============================================================================
+# Fleet Bundle — MetalLB (Pool de VIPs fijas en VLAN DMZ)
+# ==============================================================================
+defaultNamespace: metallb-system
+helm:
+  chart: metallb
+  repo: https://metallb.github.io/metallb
+  version: 0.14.9
+  releaseName: metallb

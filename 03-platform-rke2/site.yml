@@ -1,0 +1,261 @@
+---
+# ==============================================================================
+# Fase 3 — Bootstrap de Plataforma: Rancher Management Server + Clúster RKE2 HA
+#
+# Ejecutado por Semaphore UI (`03 - Platform: Bootstrap Rancher & RKE2`) o manual:
+#   ansible-playbook -i 03-platform-rke2/inventory.ini 03-platform-rke2/site.yml
+# ==============================================================================
+
+- name: "Fase 3.1 — Preparar SO, kernel y sysctl en todos los nodos"
+  hosts: all_nodes
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: "Deshabilitar swap en caliente"
+      ansible.builtin.command: swapoff -a
+      changed_when: false
+
+    - name: "Comentar entradas swap en /etc/fstab"
+      ansible.builtin.replace:
+        path: /etc/fstab
+        regexp: '^([^#].*\sswap\s.*)$'
+        replace: '# \1'
+
+    - name: "Detener y deshabilitar firewalld si está presente"
+      ansible.builtin.systemd:
+        name: firewalld
+        state: stopped
+        enabled: false
+      failed_when: false
+
+    - name: "Configurar carga persistente de módulos de kernel para RKE2 y Cilium"
+      ansible.builtin.copy:
+        dest: /etc/modules-load.d/99-rke2.conf
+        mode: "0644"
+        content: |
+          br_netfilter
+          overlay
+          ip_tables
+          iptable_nat
+
+    - name: "Cargar módulos de kernel requeridos en tiempo real"
+      ansible.builtin.command: "modprobe {{ item }}"
+      loop:
+        - br_netfilter
+        - overlay
+        - ip_tables
+        - iptable_nat
+      changed_when: false
+
+    - name: "Aplicar parámetros sysctl para Kubernetes, Cilium eBPF y doble NIC (DMZ + LAN)"
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/99-rke2.conf
+        mode: "0644"
+        content: |
+          net.ipv4.ip_forward = 1
+          net.bridge.bridge-nf-call-iptables = 1
+          net.bridge.bridge-nf-call-ip6tables = 1
+          net.ipv4.conf.all.rp_filter = 0
+          net.ipv4.conf.default.rp_filter = 0
+      register: sysctl_conf
+
+    - name: "Recargar parámetros sysctl"
+      ansible.builtin.command: sysctl --system
+      when: sysctl_conf.changed
+      changed_when: true
+
+    - name: "Evitar que NetworkManager gestione interfaces CNI de Cilium/Multus"
+      ansible.builtin.copy:
+        dest: /etc/NetworkManager/conf.d/rke2-canal.conf
+        mode: "0644"
+        content: |
+          [keyfile]
+          unmanaged-devices=interface-name:cali*;interface-name:flannel*;interface-name:lxc*;interface-name:cilium*
+      when: ansible_facts['services']['NetworkManager.service'] is defined or true
+      failed_when: false
+
+- name: "Fase 3.2 — Desplegar RKE2 Single-Node, cert-manager y Rancher Server"
+  hosts: rancher_mgmt
+  become: true
+  gather_facts: true
+  vars:
+    rke2_version: "{{ rke2_mgmt_version | default('v1.31.4+rke2r1') }}"
+    cert_manager_version: "{{ cert_manager_chart_version | default('v1.16.2') }}"
+    rancher_chart_version: "{{ rancher_version | default('2.10.1') }}"
+    rancher_hostname: "{{ rancher_fqdn | default('rancher.' ~ ansible_host ~ '.sslip.io') }}"
+    rancher_bootstrap_password: "{{ lookup('env', 'RANCHER_BOOTSTRAP_PASSWORD') | default('RancherLabBootstrap123!', true) }}"
+    gitea_repo_url: "{{ lookup('env', 'GITEA_REPO_URL') | default('https://gitea.local/platform/rke2-rancher-platform.git', true) }}"
+    gitea_branch: "{{ lookup('env', 'GITEA_BRANCH') | default('main', true) }}"
+
+  tasks:
+    - name: "Comprobar si RKE2 Server ya está instalado en el nodo de gestión"
+      ansible.builtin.stat:
+        path: /usr/local/bin/rke2
+      register: rke2_mgmt_bin
+
+    - name: "Instalar RKE2 Server (Single-Node) en rancher-mgmt"
+      ansible.builtin.shell: |
+        set -euo pipefail
+        curl -sfL https://get.rke2.io | INSTALL_RKE2_VERSION="{{ rke2_version }}" sh -
+      args:
+        executable: /bin/bash
+      when: not rke2_mgmt_bin.stat.exists
+
+    - name: "Habilitar y arrancar rke2-server.service"
+      ansible.builtin.systemd:
+        name: rke2-server
+        enabled: true
+        state: started
+
+    - name: "Esperar a que el nodo de gestión RKE2 esté Ready"
+      ansible.builtin.shell: |
+        export KUBECONFIG=/etc/rancher/rke2/rke2.yaml
+        /var/lib/rancher/rke2/bin/kubectl get nodes --no-headers | grep -q " Ready "
+      args:
+        executable: /bin/bash
+      register: rke2_ready
+      retries: 30
+      delay: 10
+      until: rke2_ready.rc == 0
+      changed_when: false
+
+    - name: "Instalar Helm 3 si no existe"
+      ansible.builtin.shell: |
+        set -euo pipefail
+        if ! command -v helm >/dev/null 2>&1; then
+          curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+        fi
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: "Añadir repositorios Helm de Jetstack (cert-manager) y Rancher"
+      ansible.builtin.shell: |
+        set -euo pipefail
+        helm repo add jetstack https://charts.jetstack.io --force-update
+        helm repo add rancher-stable https://releases.rancher.com/server-charts/stable --force-update
+        helm repo update
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: "Instalar o actualizar cert-manager vía Helm"
+      ansible.builtin.shell: |
+        set -euo pipefail
+        export KUBECONFIG=/etc/rancher/rke2/rke2.yaml
+        export PATH="/var/lib/rancher/rke2/bin:${PATH}"
+        helm upgrade --install cert-manager jetstack/cert-manager \
+          --namespace cert-manager \
+          --create-namespace \
+          --version "{{ cert_manager_version }}" \
+          --set crds.enabled=true \
+          --wait --timeout 5m
+      args:
+        executable: /bin/bash
+
+    - name: "Instalar o actualizar Rancher Management Server vía Helm"
+      ansible.builtin.shell: |
+        set -euo pipefail
+        export KUBECONFIG=/etc/rancher/rke2/rke2.yaml
+        export PATH="/var/lib/rancher/rke2/bin:${PATH}"
+        helm upgrade --install rancher rancher-stable/rancher \
+          --namespace cattle-system \
+          --create-namespace \
+          --version "{{ rancher_chart_version }}" \
+          --set hostname="{{ rancher_hostname }}" \
+          --set bootstrapPassword="{{ rancher_bootstrap_password }}" \
+          --set replicas=1 \
+          --wait --timeout 10m
+      args:
+        executable: /bin/bash
+
+    - name: "Esperar a que la API HTTPS de Rancher responda"
+      ansible.builtin.uri:
+        url: "https://{{ rancher_hostname }}/ping"
+        validate_certs: false
+        status_code: 200
+      register: rancher_ping
+      retries: 30
+      delay: 10
+      until: rancher_ping.status == 200
+
+    - name: "Descargar kubeconfig del nodo de gestión al controlador local"
+      ansible.builtin.fetch:
+        src: /etc/rancher/rke2/rke2.yaml
+        dest: "{{ playbook_dir }}/kubeconfigs/rancher-mgmt.yaml"
+        flat: true
+
+    - name: "Ajustar IP del servidor en kubeconfigs/rancher-mgmt.yaml"
+      delegate_to: localhost
+      become: false
+      ansible.builtin.replace:
+        path: "{{ playbook_dir }}/kubeconfigs/rancher-mgmt.yaml"
+        regexp: 'https://127\.0\.0\.1:6443'
+        replace: "https://{{ ansible_host }}:6443"
+
+    - name: "Autenticar contra Rancher API y obtener token de sesión"
+      delegate_to: localhost
+      become: false
+      ansible.builtin.uri:
+        url: "https://{{ rancher_hostname }}/v3-public/localProviders/local?action=login"
+        method: POST
+        validate_certs: false
+        body_format: json
+        body:
+          username: "admin"
+          password: "{{ rancher_bootstrap_password }}"
+        status_code: [200, 201]
+      register: rancher_login
+      no_log: true
+
+    - name: "Ejecutar OpenTofu (03-platform-rke2/tofu) para crear clúster RKE2 y GitRepo de Fleet"
+      delegate_to: localhost
+      become: false
+      ansible.builtin.shell: |
+        set -euo pipefail
+        tofu -chdir="{{ playbook_dir }}/tofu" init -input=false
+        tofu -chdir="{{ playbook_dir }}/tofu" apply -input=false -auto-approve \
+          -var="rancher_api_url=https://{{ rancher_hostname }}" \
+          -var="rancher_token_key={{ rancher_login.json.token }}" \
+          -var="rancher_mgmt_kubeconfig={{ playbook_dir }}/kubeconfigs/rancher-mgmt.yaml" \
+          -var="gitea_repo_url={{ gitea_repo_url }}" \
+          -var="gitea_branch={{ gitea_branch }}"
+      args:
+        executable: /bin/bash
+      no_log: true
+
+    - name: "Extraer comando de registro de nodos RKE2 desde outputs de OpenTofu"
+      delegate_to: localhost
+      become: false
+      ansible.builtin.command:
+        cmd: "tofu -chdir={{ playbook_dir }}/tofu output -raw insecure_node_command"
+      register: rke2_reg_cmd
+      changed_when: false
+      no_log: true
+
+    - name: "Publicar comando de registro para los nodos del clúster RKE2"
+      ansible.builtin.set_fact:
+        rke2_cluster_register_command: "{{ rke2_reg_cmd.stdout }}"
+      no_log: true
+
+- name: "Fase 3.3 — Unir los 3 nodos RKE2 (etcd, controlplane, worker) al clúster en Rancher"
+  hosts: rke2_cluster
+  become: true
+  gather_facts: false
+  serial: 1
+
+  tasks:
+    - name: "Comprobar si el agente de Rancher/RKE2 ya está instalado en el nodo"
+      ansible.builtin.stat:
+        path: /etc/rancher/rke2/config.yaml
+      register: rke2_node_cfg
+
+    - name: "Registrar nodo en el clúster RKE2 con roles etcd, controlplane y worker"
+      ansible.builtin.shell: |
+        set -euo pipefail
+        {{ hostvars[groups['rancher_mgmt'][0]]['rke2_cluster_register_command'] }} --etcd --controlplane --worker
+      args:
+        executable: /bin/bash
+      when: not rke2_node_cfg.stat.exists
+      no_log: true

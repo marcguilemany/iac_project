@@ -1,0 +1,91 @@
+{{- if .Values.networkPolicy.enabled }}
+# ==============================================================================
+# NetworkPolicy Zero Cross-Tenant (Cilium eBPF)
+# Deniega tráfico Este-Oeste entre namespaces y permite egress únicamente hacia
+# CoreDNS (kube-system:53) y las IPs/puertos SAP declarados para este cliente.
+# ==============================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "sap-b1-tenant.fullname" . }}-netpol
+  namespace: {{ include "sap-b1-tenant.namespace" . }}
+  labels:
+    {{- include "sap-b1-tenant.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "sap-b1-tenant.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.containerPorts.http }}
+        - protocol: TCP
+          port: {{ .Values.containerPorts.webclientHttps }}
+        - protocol: TCP
+          port: {{ .Values.containerPorts.platformHttps }}
+  egress:
+    # Resolución DNS contra CoreDNS exclusivamente
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.dnsNamespace }}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Salida autorizada hacia Web Client Fiori
+    - to:
+        - ipBlock:
+            cidr: {{ .Values.backends.webClient.host }}/32
+      ports:
+        - protocol: TCP
+          port: {{ .Values.backends.webClient.port }}
+    # Salida autorizada hacia SLD, Keycloak, Service Layer, Analytics y Mobile
+    - to:
+        - ipBlock:
+            cidr: {{ .Values.backends.sld.host }}/32
+      ports:
+        - protocol: TCP
+          port: {{ .Values.backends.sld.port }}
+    - to:
+        - ipBlock:
+            cidr: {{ .Values.backends.keycloak.host }}/32
+      ports:
+        - protocol: TCP
+          port: {{ .Values.backends.keycloak.port }}
+    - to:
+        - ipBlock:
+            cidr: {{ .Values.backends.serviceLayer.host }}/32
+      ports:
+        - protocol: TCP
+          port: {{ .Values.backends.serviceLayer.port }}
+    - to:
+        - ipBlock:
+            cidr: {{ .Values.backends.analytics.host }}/32
+      ports:
+        - protocol: TCP
+          port: {{ .Values.backends.analytics.port }}
+    - to:
+        - ipBlock:
+            cidr: {{ .Values.backends.mobileService.host }}/32
+      ports:
+        - protocol: TCP
+          port: {{ .Values.backends.mobileService.port }}
+    # Salida autorizada hacia BAS y B1i
+    - to:
+        - ipBlock:
+            cidr: {{ .Values.backends.bas.host }}/32
+      ports:
+        - protocol: TCP
+          port: {{ .Values.backends.bas.port }}
+    - to:
+        - ipBlock:
+            cidr: {{ .Values.backends.b1i.host }}/32
+      ports:
+        - protocol: TCP
+          port: {{ .Values.backends.b1i.port }}
+{{- end }}

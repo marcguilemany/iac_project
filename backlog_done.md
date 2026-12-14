@@ -58,3 +58,27 @@ Implementada con una **arquitectura modular en 2 niveles** (`modules/<proveedor>
 - `05-launcher-semaphore/docker-compose.yml` y `.env.example`: puerto `3000:3000` (configurable con `SEMAPHORE_PORT`), SQLite persistido en `./data/`, montaje del repositorio en `/workspace/rke2-rancher-platform` y claves SSH en solo lectura. Validado con `docker compose config`.
 - `05-launcher-semaphore/init-project.sh` y scripts `scripts/infra-{init,plan,apply,destroy}.sh`: inicialización idempotente vía API del proyecto `RKE2-Rancher-Platform`, Key Store, inventario dinámico `03-platform-rke2/inventory.ini` y las 5 Task Templates (`01a Init & Validate`, `01b Plan`, `01c Apply`, `01d Destroy`, `03 Bootstrap`).
 - Documentación de despliegue y uso en `05-launcher-semaphore/README.md`.
+
+
+## 4. Correcciones de Operación WSL2 / Semaphore UI (`virtualbox/test`)
+- Normalización global a **LF** y creación de `.gitattributes` para evitar errores CRLF en Windows/WSL2.
+- Wrapper SSH `/usr/local/bin/VBoxManage` (`05-launcher-semaphore/scripts/vboxmanage-ssh-wrapper.sh`) con carga automática desde `.env` para operar VirtualBox desde Semaphore UI en Docker.
+- Corrección de parseo de rutas Windows (`C:\...`) en `01-infra/modules/virtualbox/network/scripts/detect-vbox-network.sh`.
+- Protección de `docs/autoinst.xml` y `03-platform-rke2/tofu/generated/` en `.gitignore`.
+- Despliegue validado de `virtualbox/test` (4 discos `.vdi`, 4 VMs registradas e inventario `03-platform-rke2/inventory.ini` generado).
+
+## 5. Fase 2 — Instalación Autónoma del SO (`02-os-provisioning/`)
+- `02-os-provisioning/autoyast.xml`: perfil AutoYaST limpio adaptado desde SLES 15 SP7 hacia **SLES 16 SP1** (sin secretos SCC ni escritorio/HANA, `NetworkManager`, usuario `devops`, módulos kernel y `sysctl` RKE2).
+- `02-os-provisioning/agama-sles16.json`: perfil nativo **Agama** para **SLES 16 / 16 SP1**.
+- `02-os-provisioning/build-iso.sh`: generación de ISO desatendida con `xorriso` e inyección automática de clave SSH pública.
+- `02-os-provisioning/suse-manager-5/setup-pxe-cobbler.sh`: alta automatizada de perfil PXE/DHCP (`/29`) en Cobbler vía `mgrctl`.
+
+## 6. Fase 3 — Plataforma Rancher + Clúster RKE2 HA (`03-platform-rke2/`)
+- `03-platform-rke2/site.yml`: playbook Ansible completo (preparación SO/kernel/`sysctl`, RKE2 single-node + `cert-manager` + Rancher Server, invocación OpenTofu y unión de los 3 nodos RKE2 `--etcd --controlplane --worker`).
+- `03-platform-rke2/tofu/`: declaración de `rancher2_cluster_v2` (`multus,cilium`, `disable-kube-proxy: true`) y manifiesto `GitRepo` de Rancher Fleet apuntando a Gitea.
+
+## 7. Fase 4 — Capa de Producto Multi-Tenant SAP B1 (`04-product-workloads/`)
+- `infrastructure/metallb/`: pools DMZ Europa/USA/Lab (`autoAssign: false`) y `L2Advertisement` sobre `eth0`.
+- `infrastructure/multus/`: `NetworkAttachmentDefinition` (`lan-sap-europa` y `lan-sap-usa`) sobre `eth1`.
+- `charts/sap-b1-tenant/`: Helm Chart NGINX no-root (`UID 101`, `readOnlyRootFilesystem`, `replicas >= 2`, `podAntiAffinity`, `PDB`, `NetworkPolicy` Zero Cross-Tenant y enrutamiento completo SAP B1 `80->8080`, `443->8444`, `8443->8443`).
+- `tenants/europa/argdemo/fleet.yaml` y `tenants/usa/piloto-us/fleet.yaml`.

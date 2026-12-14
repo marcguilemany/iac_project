@@ -1,0 +1,12 @@
+# Ejemplo de variables para ejecutar `03-platform-rke2/tofu` manualmente
+rancher_api_url         = "https://rancher.192.168.56.10.sslip.io"
+rancher_token_key       = "token-xxxxx:yyyyyyyyyyyyyyyyyyyy"
+rancher_insecure        = true
+cluster_name            = "rke2-prod-cluster"
+cluster_region          = "europa"
+environment             = "test"
+kubernetes_version      = "v1.31.4+rke2r1"
+gitea_repo_url          = "https://gitea.local/platform/rke2-rancher-platform.git"
+gitea_branch            = "main"
+rancher_mgmt_kubeconfig = "../kubeconfigs/rancher-mgmt.yaml"
+apply_fleet_gitrepo     = true

@@ -1,0 +1,107 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sap-b1-tenant.fullname" . }}
+  namespace: {{ include "sap-b1-tenant.namespace" . }}
+  labels:
+    {{- include "sap-b1-tenant.labels" . | nindent 4 }}
+spec:
+  replicas: {{ max 2 (int .Values.replicaCount) }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "sap-b1-tenant.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "sap-b1-tenant.labels" . | nindent 8 }}
+      annotations:
+        # Fuerza el reciclaje ordenado de pods ante cualquier cambio en nginx.conf
+        checksum/config: {{ include (print $.Template.BasePath "/configmap-nginx.yaml") . | sha256sum }}
+        {{- if .Values.multus.enabled }}
+        k8s.v1.cni.cncf.io/networks: {{ .Values.multus.networkAttachmentDefinition | quote }}
+        {{- end }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  {{- include "sap-b1-tenant.selectorLabels" . | nindent 18 }}
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: nginx
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          ports:
+            - name: http
+              containerPort: {{ .Values.containerPorts.http }}
+              protocol: TCP
+            - name: webclient-https
+              containerPort: {{ .Values.containerPorts.webclientHttps }}
+              protocol: TCP
+            - name: platform-https
+              containerPort: {{ .Values.containerPorts.platformHttps }}
+              protocol: TCP
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.containerPorts.webclientHttps }}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: {{ .Values.containerPorts.webclientHttps }}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+              readOnly: true
+            - name: tls-certs
+              mountPath: /etc/nginx/tls
+              readOnly: true
+            {{- if .Values.tls.internalCaSecretName }}
+            - name: sap-internal-ca
+              mountPath: /etc/nginx/ca
+              readOnly: true
+            {{- end }}
+            - name: tmp
+              mountPath: /tmp
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+      volumes:
+        - name: nginx-config
+          configMap:
+            name: {{ include "sap-b1-tenant.fullname" . }}-nginx
+        - name: tls-certs
+          secret:
+            secretName: {{ .Values.tls.secretName }}
+        {{- if .Values.tls.internalCaSecretName }}
+        - name: sap-internal-ca
+          secret:
+            secretName: {{ .Values.tls.internalCaSecretName }}
+        {{- end }}
+        - name: tmp
+          emptyDir: {}
+        - name: nginx-cache
+          emptyDir: {}

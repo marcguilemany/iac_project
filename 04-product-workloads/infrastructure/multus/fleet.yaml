@@ -1,0 +1,4 @@
+# ==============================================================================
+# Fleet Bundle — Multus NetworkAttachmentDefinitions (VLAN LAN privada eth1)
+# ==============================================================================
+defaultNamespace: default

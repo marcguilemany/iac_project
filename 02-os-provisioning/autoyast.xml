@@ -1,0 +1,260 @@
+<?xml version="1.0"?>
+<!DOCTYPE profile>
+<!--
+  ==============================================================================
+  Perfil AutoYaST desatendido — SLES 16 SP1 / SLES 15 SP7 (Nodos RKE2 + Rancher)
+  Adaptado desde docs/autoinst.xml eliminando secretos SCC, paquetes de escritorio
+  y particionado SAP HANA. Compatible con:
+    - ISO desatendida en VirtualBox / VMware (build-iso.sh)
+    - SUSE Manager 5.0 (Cobbler PXE/DHCP + Activation Key)
+    - Modo compatibilidad AutoYaST de Agama en SLES 16 SP1
+  ==============================================================================
+-->
+<profile xmlns="http://www.suse.com/1.0/yast2ns" xmlns:config="http://www.suse.com/1.0/configns">
+  <bootloader t="map">
+    <global t="map">
+      <append>splash=silent mitigations=auto quiet security=apparmor</append>
+      <cpu_mitigations>auto</cpu_mitigations>
+      <gfxmode>auto</gfxmode>
+      <hiddenmenu>false</hiddenmenu>
+      <os_prober>false</os_prober>
+      <secure_boot>false</secure_boot>
+      <terminal>console</terminal>
+      <timeout t="integer">3</timeout>
+    </global>
+    <loader_type>grub2</loader_type>
+  </bootloader>
+
+  <firewall t="map">
+    <enable_firewall t="boolean">false</enable_firewall>
+    <start_firewall t="boolean">false</start_firewall>
+  </firewall>
+
+  <general t="map">
+    <mode t="map">
+      <confirm t="boolean">false</confirm>
+      <final_reboot t="boolean">true</final_reboot>
+      <reboot t="boolean">true</reboot>
+    </mode>
+    <signature-handling t="map">
+      <accept_file_without_checksum t="boolean">true</accept_file_without_checksum>
+      <accept_non_trusted_gpg_key t="boolean">true</accept_non_trusted_gpg_key>
+      <accept_unknown_gpg_key t="boolean">true</accept_unknown_gpg_key>
+      <accept_unsigned_file t="boolean">true</accept_unsigned_file>
+    </signature-handling>
+  </general>
+
+  <keyboard t="map">
+    <keymap>spanish</keymap>
+  </keyboard>
+
+  <language t="map">
+    <language>en_US</language>
+    <languages>en_US,es_ES</languages>
+  </language>
+
+  <timezone t="map">
+    <hwclock>UTC</hwclock>
+    <timezone>Europe/Madrid</timezone>
+  </timezone>
+
+  <!-- Red: NetworkManager (estándar en SLES 16 SP1) con DHCP en NIC1 (NAT/mgmt) -->
+  <networking t="map">
+    <backend>network_manager</backend>
+    <keep_install_network t="boolean">true</keep_install_network>
+    <managed t="boolean">true</managed>
+    <ipv6 t="boolean">false</ipv6>
+    <interfaces t="list">
+      <interface t="map">
+        <bootproto>dhcp</bootproto>
+        <name>eth0</name>
+        <startmode>auto</startmode>
+      </interface>
+      <interface t="map">
+        <bootproto>dhcp</bootproto>
+        <name>eth1</name>
+        <startmode>auto</startmode>
+      </interface>
+      <interface t="map">
+        <bootproto>dhcp</bootproto>
+        <name>eth2</name>
+        <startmode>auto</startmode>
+      </interface>
+    </interfaces>
+    <routing t="map">
+      <ipv4_forward t="boolean">true</ipv4_forward>
+      <ipv6_forward t="boolean">false</ipv6_forward>
+    </routing>
+  </networking>
+
+  <ntp-client t="map">
+    <ntp_policy>auto</ntp_policy>
+    <ntp_servers t="list">
+      <ntp_server t="map">
+        <address>2.suse.pool.ntp.org</address>
+        <iburst t="boolean">true</iburst>
+        <offline t="boolean">false</offline>
+      </ntp_server>
+    </ntp_servers>
+    <ntp_sync>systemd</ntp_sync>
+  </ntp-client>
+
+  <!-- Particionado automático completo sobre /dev/sda sin confirmación (sin swap para Kubernetes/RKE2) -->
+  <partitioning t="list">
+    <drive t="map">
+      <device>/dev/sda</device>
+      <disklabel>gpt</disklabel>
+      <enable_snapshots t="boolean">false</enable_snapshots>
+      <initialize t="boolean">true</initialize>
+      <use>all</use>
+      <partitions t="list">
+        <partition t="map">
+          <create t="boolean">true</create>
+          <format t="boolean">false</format>
+          <partition_id t="integer">263</partition_id>
+          <size>8M</size>
+        </partition>
+        <partition t="map">
+          <create t="boolean">true</create>
+          <filesystem t="symbol">vfat</filesystem>
+          <format t="boolean">true</format>
+          <mount>/boot/efi</mount>
+          <mountby t="symbol">uuid</mountby>
+          <partition_id t="integer">259</partition_id>
+          <size>512M</size>
+        </partition>
+        <partition t="map">
+          <create t="boolean">true</create>
+          <filesystem t="symbol">xfs</filesystem>
+          <format t="boolean">true</format>
+          <mount>/</mount>
+          <mountby t="symbol">uuid</mountby>
+          <size>max</size>
+        </partition>
+      </partitions>
+    </drive>
+  </partitioning>
+
+  <services-manager t="map">
+    <default_target>multi-user</default_target>
+    <services t="map">
+      <disable t="list">
+        <service>firewalld</service>
+      </disable>
+      <enable t="list">
+        <service>NetworkManager</service>
+        <service>sshd</service>
+        <service>chronyd</service>
+        <service>iscsid</service>
+      </enable>
+    </services>
+  </services-manager>
+
+  <software t="map">
+    <install_recommended t="boolean">false</install_recommended>
+    <products t="list">
+      <product>SLES</product>
+    </products>
+    <patterns t="list">
+      <pattern>minimal_base</pattern>
+      <pattern>enhanced_base</pattern>
+    </patterns>
+    <packages t="list">
+      <package>NetworkManager</package>
+      <package>chrony</package>
+      <package>conntrack-tools</package>
+      <package>curl</package>
+      <package>git</package>
+      <package>iptables</package>
+      <package>open-iscsi</package>
+      <package>openssh</package>
+      <package>python3</package>
+      <package>sudo</package>
+      <package>tar</package>
+      <package>vim</package>
+      <package>xfsprogs</package>
+    </packages>
+  </software>
+
+  <!-- Registro SCC desactivado en plantilla pública; inyectar reg_code vía SUSE Manager o build-iso.sh -->
+  <suse_register t="map">
+    <do_registration t="boolean">false</do_registration>
+  </suse_register>
+
+  <users t="list">
+    <user t="map">
+      <username>root</username>
+      <user_password>!</user_password>
+      <encrypted t="boolean">true</encrypted>
+      <authorized_keys t="list">
+        <listentry>__SSH_PUB_KEY__</listentry>
+      </authorized_keys>
+    </user>
+    <user t="map">
+      <username>devops</username>
+      <fullname>DevOps Automation User</fullname>
+      <home>/home/devops</home>
+      <shell>/bin/bash</shell>
+      <user_password>!</user_password>
+      <encrypted t="boolean">true</encrypted>
+      <authorized_keys t="list">
+        <listentry>__SSH_PUB_KEY__</listentry>
+      </authorized_keys>
+    </user>
+  </users>
+
+  <!-- Scripts post-instalación: sudo sin contraseña, módulos de kernel y sysctl para RKE2/Cilium -->
+  <scripts t="map">
+    <post-scripts t="list">
+      <script t="map">
+        <filename>prepare-rke2-node.sh</filename>
+        <interpreter>shell</interpreter>
+        <source><![CDATA[#!/bin/bash
+set -euo pipefail
+
+# 1. Sudo sin contraseña para el usuario de automatización devops
+cat <<'EOF' > /etc/sudoers.d/90-devops-nopasswd
+devops ALL=(ALL) NOPASSWD: ALL
+EOF
+chmod 0440 /etc/sudoers.d/90-devops-nopasswd
+
+# 2. Endurecimiento básico de SSH (autenticación por clave)
+mkdir -p /etc/ssh/sshd_config.d
+cat <<'EOF' > /etc/ssh/sshd_config.d/90-rke2-ztp.conf
+PubkeyAuthentication yes
+PasswordAuthentication no
+PermitRootLogin prohibit-password
+EOF
+
+# 3. Carga persistente de módulos de kernel requeridos por RKE2 y Cilium/Multus
+cat <<'EOF' > /etc/modules-load.d/99-rke2.conf
+br_netfilter
+overlay
+ip_tables
+iptable_nat
+EOF
+
+# 4. Parámetros sysctl requeridos por Kubernetes, Cilium eBPF y doble NIC (DMZ + LAN)
+cat <<'EOF' > /etc/sysctl.d/99-rke2.conf
+net.ipv4.ip_forward = 1
+net.bridge.bridge-nf-call-iptables = 1
+net.bridge.bridge-nf-call-ip6tables = 1
+net.ipv4.conf.all.rp_filter = 0
+net.ipv4.conf.default.rp_filter = 0
+EOF
+
+# 5. Evitar que NetworkManager interfiera con interfaces CNI de Cilium/Calico/Flannel
+mkdir -p /etc/NetworkManager/conf.d
+cat <<'EOF' > /etc/NetworkManager/conf.d/rke2-canal.conf
+[keyfile]
+unmanaged-devices=interface-name:cali*;interface-name:flannel*;interface-name:lxc*;interface-name:cilium*
+EOF
+
+# 6. Asegurar firewalld deshabilitado y swap desactivado
+systemctl disable firewalld 2>/dev/null || true
+swapoff -a || true
+]]></source>
+      </script>
+    </post-scripts>
+  </scripts>
+</profile>
