@@ -7,6 +7,25 @@
 # ==============================================================================
 set -euo pipefail
 
+# Semaphore UI limpia las variables de entorno del contenedor al lanzar tareas.
+# Si VBOX_SSH_USER no viene en el entorno, cargamos las variables VBOX_SSH_* desde .env.
+ENV_FILE="${VBOX_SSH_ENV_FILE:-/workspace/rke2-rancher-platform/05-launcher-semaphore/.env}"
+if [[ -z "${VBOX_SSH_USER:-}" && -r "${ENV_FILE}" ]]; then
+  while IFS='=' read -r key val; do
+    key="${key//$'\r'/}"
+    val="${val//$'\r'/}"
+    val="${val#\"}" ; val="${val%\"}"
+    val="${val#\'}" ; val="${val%\'}"
+    case "${key}" in
+      VBOX_SSH_HOST|VBOX_SSH_PORT|VBOX_SSH_USER|VBOX_SSH_KEY|VBOX_SSH_TARGET_OS|VBOX_SSH_REMOTE_BIN)
+        if [[ -z "${!key:-}" ]]; then
+          export "${key}=${val}"
+        fi
+        ;;
+    esac
+  done < <(grep -E '^[[:space:]]*VBOX_SSH_[A-Z_]+=' "${ENV_FILE}" | sed 's/^[[:space:]]*//')
+fi
+
 SSH_HOST="${VBOX_SSH_HOST:-host.docker.internal}"
 SSH_PORT="${VBOX_SSH_PORT:-22}"
 SSH_USER="${VBOX_SSH_USER:-}"
