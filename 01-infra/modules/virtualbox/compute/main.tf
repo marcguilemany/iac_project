@@ -123,8 +123,9 @@ resource "null_resource" "vm" {
       "$VBOX" modifyvm "$VM" \
         --cpus "${self.triggers.cpus}" \
         --memory "${self.triggers.ram_mb}" \
-        --vram 16 \
+        --vram 32 \
         --graphicscontroller vmsvga \
+        --firmware efi \
         --ioapic on \
         --rtcuseutc on \
         --boot1 dvd --boot2 disk --boot3 none --boot4 none
