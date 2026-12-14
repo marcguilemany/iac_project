@@ -17,22 +17,12 @@
     "sshPublicKey": "__SSH_PUB_KEY__"
   },
   "storage": {
-    "boot": {
-      "configure": true
-    },
     "drives": [
       {
         "search": "/dev/sda",
-        "ptableType": "gpt",
         "partitions": [
           {
-            "filesystem": {
-              "path": "/",
-              "type": "xfs"
-            },
-            "size": {
-              "min": "20 GiB"
-            }
+            "generate": "default"
           }
         ]
       }
