@@ -12,9 +12,9 @@ services:
     ports:
       - "${SEMAPHORE_PORT:-3000}:3000"
     environment:
-      # Base de datos embebida BoltDB (sin contenedor externo en laboratorio)
-      SEMAPHORE_DB_DIALECT: bolt
-      SEMAPHORE_DB: /var/lib/semaphore/database.boltdb
+      # Base de datos embebida SQLite (BoltDB fue eliminado en Semaphore v2.19+)
+      SEMAPHORE_DB_DIALECT: sqlite
+      SEMAPHORE_DB_HOST: /var/lib/semaphore/database.sqlite
       # Usuario administrador inicial
       SEMAPHORE_ADMIN: ${SEMAPHORE_ADMIN:-admin}
       SEMAPHORE_ADMIN_NAME: ${SEMAPHORE_ADMIN_NAME:-Admin DevOps}

@@ -4,7 +4,7 @@ Este directorio despliega **Semaphore UI** en Docker sobre WSL2 para ejecutar de
 
 ## Contenido
 - `Dockerfile`: extiende `semaphoreui/semaphore:latest` añadiendo `tofu` (OpenTofu + alias `terraform`), `ansible-playbook`, `kubectl`, `jq` y `openssh-client`.
-- `docker-compose.yml`: levanta Semaphore UI en `http://localhost:3000` con base de datos embebida **BoltDB** persistida en `./data/`, el repositorio montado en `/workspace/rke2-rancher-platform` y las claves SSH del host en modo solo lectura.
+- `docker-compose.yml`: levanta Semaphore UI en `http://localhost:3000` con base de datos embebida **SQLite** persistida en `./data/`, el repositorio montado en `/workspace/rke2-rancher-platform` y las claves SSH del host en modo solo lectura.
 - `.env.example`: variables de entorno configurables (usuario admin, contraseña y clave de cifrado).
 - `init-project.sh`: inicializa automáticamente mediante la API de Semaphore el proyecto `RKE2-Rancher-Platform`, su Key Store, inventario dinámico y las 3 plantillas de tareas.
 - `scripts/infra-apply.sh` y `scripts/infra-destroy.sh`: wrappers ejecutados por las Task Templates de Fase 1.

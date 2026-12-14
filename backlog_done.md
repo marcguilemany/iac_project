@@ -55,6 +55,6 @@ Implementada con una **arquitectura modular en 2 niveles** (`modules/<proveedor>
 
 ## Lanzador Web de Orquestación — Semaphore UI (`05-launcher-semaphore/`)
 - `05-launcher-semaphore/Dockerfile`: imagen basada en `semaphoreui/semaphore:latest` con `tofu` (y alias `terraform`), `ansible-playbook`, `kubectl`, `jq` y `openssh-client`.
-- `05-launcher-semaphore/docker-compose.yml` y `.env.example`: puerto `3000:3000`, BoltDB persistido en `./data/`, montaje del repositorio en `/workspace/rke2-rancher-platform` y claves SSH en solo lectura. Validado con `docker compose config`.
+- `05-launcher-semaphore/docker-compose.yml` y `.env.example`: puerto `3000:3000` (configurable con `SEMAPHORE_PORT`), SQLite persistido en `./data/`, montaje del repositorio en `/workspace/rke2-rancher-platform` y claves SSH en solo lectura. Validado con `docker compose config`.
 - `05-launcher-semaphore/init-project.sh` y scripts `scripts/infra-apply.sh`, `scripts/infra-destroy.sh`: inicialización vía API del proyecto `RKE2-Rancher-Platform`, Key Store, inventario dinámico `03-platform-rke2/inventory.ini` y las 3 Task Templates (`01 - Infra: Apply`, `01 - Infra: Destroy`, `03 - Platform: Bootstrap Rancher & RKE2`).
 - Documentación de despliegue y uso en `05-launcher-semaphore/README.md`.
