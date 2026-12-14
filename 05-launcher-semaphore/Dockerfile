@@ -25,7 +25,7 @@ RUN apk add --no-cache \
 
 # Instalar OpenTofu (binario oficial) y crear alias `terraform` -> `tofu`
 RUN curl -fsSL "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_${TARGETARCH}.zip" -o /tmp/tofu.zip \
-    && unzip -q /tmp/tofu.zip tofu -d /usr/local/bin \
+    && unzip -oq /tmp/tofu.zip tofu -d /usr/local/bin \
     && chmod +x /usr/local/bin/tofu \
     && ln -sf /usr/local/bin/tofu /usr/local/bin/terraform \
     && rm -f /tmp/tofu.zip
