@@ -8,6 +8,15 @@
 set -euo pipefail
 
 REPO_ROOT="/workspace/rke2-rancher-platform"
+
+# Semaphore UI pasa las Survey Variables a scripts bash como argumentos KEY=VALUE
+for arg in "$@"; do
+  case "${arg}" in
+    INFRA_PROVIDER=*) INFRA_PROVIDER="${arg#*=}" ;;
+    INFRA_ENV=*)      INFRA_ENV="${arg#*=}" ;;
+  esac
+done
+
 PROVIDER="${INFRA_PROVIDER:-virtualbox}"
 ENV_NAME="${INFRA_ENV:-test}"
 

@@ -100,15 +100,21 @@ if [[ -z "${INVENTORY_ID}" ]]; then
     | jq -r '.id')"
 fi
 
-# 5. Variable Group (reutiliza si ya existe)
+# 5. Variable Group (crea o actualiza limpiando valores fijos antiguos)
 ENV_ID="$(curl -fsSL -b "${COOKIE_JAR}" "${SEMAPHORE_URL}/api/project/${PROJECT_ID}/environment" \
   | jq -r '.[] | select(.name == "Entorno Base (Seleccionar Provider)") | .id' | head -n1)"
 if [[ -z "${ENV_ID}" ]]; then
   ENV_ID="$(curl -fsSL -b "${COOKIE_JAR}" -X POST "${SEMAPHORE_URL}/api/project/${PROJECT_ID}/environment" \
     -H "Content-Type: application/json" \
     -d "$(jq -n --argjson pid "${PROJECT_ID}" \
-      '{name: "Entorno Base (Seleccionar Provider)", project_id: $pid, json: "{}", env: "{\"INFRA_PROVIDER\": \"virtualbox\", \"INFRA_ENV\": \"test\"}"}')" \
+      '{name: "Entorno Base (Seleccionar Provider)", project_id: $pid, json: "{}", env: "{}"}')" \
     | jq -r '.id')"
+else
+  curl -fsSL -b "${COOKIE_JAR}" -X PUT "${SEMAPHORE_URL}/api/project/${PROJECT_ID}/environment/${ENV_ID}" \
+    -H "Content-Type: application/json" \
+    -d "$(jq -n --argjson id "${ENV_ID}" --argjson pid "${PROJECT_ID}" \
+      '{id: $id, name: "Entorno Base (Seleccionar Provider)", project_id: $pid, json: "{}", env: "{}"}')" \
+    >/dev/null
 fi
 
 # 6. Limpiar templates anteriores del proyecto para evitar duplicados
