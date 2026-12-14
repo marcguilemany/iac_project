@@ -59,7 +59,7 @@ trap 'rm -rf "${WORK_DIR}"' EXIT
 if [[ "${MODE}" == "agama" ]]; then
   PROFILE_SRC="${SCRIPT_DIR}/agama-sles16.json"
   PROFILE_NAME="agama-sles16.json"
-  KERNEL_ARG="inst.auto=file:///${PROFILE_NAME}"
+  KERNEL_ARG="inst.auto=device://sr0/${PROFILE_NAME} inst.finish=reboot plymouth.enable=0"
   sed "s|__SSH_PUB_KEY__|${SSH_PUB_KEY}|g" "${PROFILE_SRC}" > "${WORK_DIR}/${PROFILE_NAME}"
   if command -v jq >/dev/null 2>&1; then
     jq empty "${WORK_DIR}/${PROFILE_NAME}"
@@ -68,7 +68,7 @@ if [[ "${MODE}" == "agama" ]]; then
 else
   PROFILE_SRC="${SCRIPT_DIR}/autoyast.xml"
   PROFILE_NAME="autoyast.xml"
-  KERNEL_ARG="autoyast=device://sr0/${PROFILE_NAME}"
+  KERNEL_ARG="autoyast=device://sr0/${PROFILE_NAME} plymouth.enable=0"
   sed "s|__SSH_PUB_KEY__|${SSH_PUB_KEY}|g" "${PROFILE_SRC}" > "${WORK_DIR}/${PROFILE_NAME}"
   if command -v xmllint >/dev/null 2>&1; then
     xmllint --noout "${WORK_DIR}/${PROFILE_NAME}"
@@ -76,19 +76,50 @@ else
   fi
 fi
 
-# 2. Extraer y parchear grub.cfg de la ISO para arranque desatendido automático
-GRUB_CFG_REL="EFI/BOOT/grub.cfg"
-if xorriso -indev "${INPUT_ISO}" -osirrox on -extract "/${GRUB_CFG_REL}" "${WORK_DIR}/grub.cfg" >/dev/null 2>&1; then
-  sed -i -E "s|^([[:space:]]*linux(efi)?[[:space:]].*)$|\1 ${KERNEL_ARG}|g" "${WORK_DIR}/grub.cfg"
-  sed -i -E 's/^set timeout=.*/set timeout=2/' "${WORK_DIR}/grub.cfg"
+# 2. Extraer y parchear el grub.cfg real de la ISO (SLES 16 usa /boot/grub2/grub.cfg para BIOS y UEFI)
+GRUB_CFG_REL=""
+for candidate in "boot/grub2/grub.cfg" "EFI/BOOT/grub.cfg"; do
+  if xorriso -indev "${INPUT_ISO}" -osirrox on -extract "/${candidate}" "${WORK_DIR}/grub.cfg" >/dev/null 2>&1; then
+    if grep -Eq '^[[:space:]]*linux(efi)?[[:space:]]' "${WORK_DIR}/grub.cfg"; then
+      GRUB_CFG_REL="${candidate}"
+      break
+    fi
+  fi
+done
+
+if [[ -n "${GRUB_CFG_REL}" ]]; then
+  # Fijar como entrada por defecto la primera entrada "Install ..." (evita "Boot from Hard Disk" en BIOS)
+  INSTALL_TITLE="$(sed -n -E 's/^[[:space:]]*menuentry[[:space:]]+"(Install[^"]+)".*/\1/p' "${WORK_DIR}/grub.cfg" | head -n1)"
+  if [[ -n "${INSTALL_TITLE}" ]]; then
+    sed -i -E "s|^set default=.*|set default=\"${INSTALL_TITLE}\"|" "${WORK_DIR}/grub.cfg"
+    echo "[INFO] Entrada por defecto de GRUB fijada en: '${INSTALL_TITLE}'."
+  fi
+
+  # Reducir timeout a 3 segundos
+  sed -i -E 's/^set timeout=.*/set timeout=3/' "${WORK_DIR}/grub.cfg"
+
+  # Añadir KERNEL_ARG únicamente a las entradas de instalación (Install / Failsafe), no a Rescue ni Mediacheck
+  awk -v karg="${KERNEL_ARG}" '
+    /^[[:space:]]*menuentry[[:space:]]+"/ {
+      in_install = ($0 ~ /"(Install|Failsafe)/)
+    }
+    in_install && /^[[:space:]]*linux(efi)?[[:space:]]/ {
+      print $0 " " karg
+      next
+    }
+    { print }
+  ' "${WORK_DIR}/grub.cfg" > "${WORK_DIR}/grub.cfg.patched"
+  mv "${WORK_DIR}/grub.cfg.patched" "${WORK_DIR}/grub.cfg"
+
   GRUB_MAP=(-map "${WORK_DIR}/grub.cfg" "/${GRUB_CFG_REL}")
-  echo "[INFO] GRUB parcheado con '${KERNEL_ARG}'."
+  echo "[INFO] /${GRUB_CFG_REL} parcheado con '${KERNEL_ARG}'."
 else
-  echo "[WARN] No se encontró /${GRUB_CFG_REL} en la ISO; se inyectará solo /${PROFILE_NAME}."
+  echo "[WARN] No se encontró un grub.cfg con líneas linux en la ISO; se inyectará solo /${PROFILE_NAME}."
   GRUB_MAP=()
 fi
 
 # 3. Generar la ISO remasterizada conservando sectores de arranque BIOS/UEFI
+rm -f "${OUTPUT_ISO}"
 echo "[INFO] Generando ISO desatendida en '${OUTPUT_ISO}'..."
 xorriso \
   -indev "${INPUT_ISO}" \

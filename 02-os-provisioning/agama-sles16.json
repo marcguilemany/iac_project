@@ -16,21 +16,14 @@
     "sshPublicKey": "__SSH_PUB_KEY__"
   },
   "storage": {
+    "boot": {
+      "configure": true
+    },
     "drives": [
       {
         "search": "/dev/sda",
         "ptableType": "gpt",
         "partitions": [
-          {
-            "filesystem": {
-              "path": "/boot/efi",
-              "type": "vfat"
-            },
-            "size": {
-              "min": "512 MiB",
-              "max": "512 MiB"
-            }
-          },
           {
             "filesystem": {
               "path": "/",
