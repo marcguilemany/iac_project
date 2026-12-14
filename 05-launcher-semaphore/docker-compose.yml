@@ -11,6 +11,8 @@ services:
     restart: unless-stopped
     ports:
       - "${SEMAPHORE_PORT:-3000}:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       # Base de datos embebida SQLite (BoltDB fue eliminado en Semaphore v2.19+)
       SEMAPHORE_DB_DIALECT: sqlite
@@ -26,6 +28,13 @@ services:
       SEMAPHORE_TMP_PATH: /tmp/semaphore
       ANSIBLE_HOST_KEY_CHECKING: "False"
       TZ: ${TZ:-Europe/Madrid}
+      # Wrapper SSH para VBoxManage (host WSL2 o Windows)
+      VBOX_SSH_HOST: ${VBOX_SSH_HOST:-host.docker.internal}
+      VBOX_SSH_PORT: ${VBOX_SSH_PORT:-22}
+      VBOX_SSH_USER: ${VBOX_SSH_USER:-}
+      VBOX_SSH_KEY: ${VBOX_SSH_KEY:-}
+      VBOX_SSH_TARGET_OS: ${VBOX_SSH_TARGET_OS:-wsl2}
+      VBOX_SSH_REMOTE_BIN: ${VBOX_SSH_REMOTE_BIN:-/usr/local/bin/VBoxManage}
     volumes:
       - ./data:/var/lib/semaphore
       - ..:/workspace/rke2-rancher-platform

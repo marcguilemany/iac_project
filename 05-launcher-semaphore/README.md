@@ -25,6 +25,38 @@ Accede a **http://localhost:3000** con el usuario configurado en `.env` (por def
 
 ---
 
+## Soporte VirtualBox desde Semaphore (Wrapper SSH)
+
+Como Semaphore UI se ejecuta dentro de un contenedor Docker Linux, no puede invocar directamente `VBoxManage.exe` de Windows. Para resolverlo, la imagen instala [vboxmanage-ssh-wrapper.sh](scripts/vboxmanage-ssh-wrapper.sh) en `/usr/local/bin/VBoxManage`, que delega cada llamada por SSH al host WSL2 o Windows.
+
+### Configuración (modo recomendado: host WSL2)
+1. **En tu host WSL2**, asegúrate de tener el symlink a VirtualBox y `sshd` activo con tu clave pública autorizada:
+   ```bash
+   sudo ln -sf '/mnt/c/Program Files/Oracle/VirtualBox/VBoxManage.exe' /usr/local/bin/VBoxManage
+   sudo service ssh start
+   cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
+   ```
+   *(Si prefieres conectar directamente contra el **OpenSSH Server de Windows**, cambia `VBOX_SSH_TARGET_OS=windows` y `VBOX_SSH_REMOTE_BIN="C:\Program Files\Oracle\VirtualBox\VBoxManage.exe"` en `.env`.)*
+2. **En `05-launcher-semaphore/.env`**, define tu usuario SSH y (si aplica) puerto/host:
+   ```ini
+   VBOX_SSH_HOST=host.docker.internal
+   VBOX_SSH_PORT=22
+   VBOX_SSH_USER=<tu_usuario_wsl2_o_windows>
+   VBOX_SSH_TARGET_OS=wsl2
+   VBOX_SSH_REMOTE_BIN=/usr/local/bin/VBoxManage
+   ```
+3. **Reconstruye y reinicia Semaphore UI**:
+   ```bash
+   cd 05-launcher-semaphore
+   docker compose up -d --build
+   ```
+4. **Verificación rápida desde el contenedor**:
+   ```bash
+   docker exec rke2-semaphore-ui /usr/local/bin/VBoxManage --version
+   ```
+
+---
+
 ## Inicialización del proyecto `RKE2-Rancher-Platform`
 
 ### Opción A — Automática vía API

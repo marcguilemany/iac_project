@@ -10,7 +10,7 @@ terraform {
 variable "os_type" {
   description = "Tipo de sistema operativo VirtualBox (ej. OpenSUSE_64, Ubuntu_64)."
   type        = string
-  default     = "OpenSUSE_64"
+  default     = "SUSE_64"
 }
 
 variable "iso_path" {

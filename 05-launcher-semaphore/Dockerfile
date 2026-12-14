@@ -34,6 +34,10 @@ RUN curl -fsSL "https://github.com/opentofu/opentofu/releases/download/v${TOFU_V
 RUN curl -fsSL "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl" -o /usr/local/bin/kubectl \
     && chmod +x /usr/local/bin/kubectl
 
+# Instalar wrapper SSH de VBoxManage para operar VirtualBox en el host WSL2/Windows
+COPY scripts/vboxmanage-ssh-wrapper.sh /usr/local/bin/VBoxManage
+RUN chmod +x /usr/local/bin/VBoxManage
+
 # Directorios de trabajo y datos con permisos para el usuario de Semaphore
 RUN mkdir -p /var/lib/semaphore /workspace/rke2-rancher-platform /home/semaphore/.ssh \
     && chown -R 1001:0 /var/lib/semaphore /home/semaphore/.ssh
