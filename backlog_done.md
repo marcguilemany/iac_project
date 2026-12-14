@@ -43,3 +43,18 @@ Implementada con una **arquitectura modular en 2 niveles** (`modules/<proveedor>
 - Módulos atómicos `network`, `image`, `storage`, `compute` y orquestador `stack` sobre `dmacvicar/libvirt`.
 - Transformación XSLT `01-infra/modules/kvm-libvirt/compute/trust-guest-rx-filters.xsl` para habilitar `trustGuestRxFilters="yes"` en las interfaces virtio.
 - Ficheros del entorno `pre/`: `main.tf`, `variables.tf`, `outputs.tf`, `terraform.tfvars.example`.
+
+### Opción E — Google Cloud Platform (`01-infra/modules/gcp/` y `01-infra/projects/rke2-rancher-platform/gcp/`)
+- Módulos atómicos `network`, `image`, `storage`, `compute` y orquestador `stack` sobre `hashicorp/google`.
+- Redes `vpc-dmz` (`10.109.0.0/24`, puertos `22/80/443/6443/8443/50000`) y `vpc-lan` (`10.108.0.0/24`, tráfico interno abierto).
+- Topología de 4 nodos `e2-standard-2` con discos `pd-ssd` (`rancher-mgmt-01` 40 GB en `vpc-lan`; `rke2-node-01..03` 50 GB dual-NIC con `can_ip_forward = true`), imagen SLES 15 SP7 / openSUSE Leap e inyección de clave SSH en `metadata.ssh-keys`.
+- Contrato estándar en `outputs.tf` (`rancher_node`, `rke2_nodes`) y `README.md` con nota técnica sobre Multus/VIPs en GCP (Alias IP Ranges y External Passthrough NLB).
+- Actualización de `01-infra/scripts/generate-inventory.sh` para aceptar alias directos de proveedor (`gcp`, `virtualbox`, `docker-k3d`, `kvm-libvirt`, `vsphere`) además de rutas completas.
+
+---
+
+## Lanzador Web de Orquestación — Semaphore UI (`05-launcher-semaphore/`)
+- `05-launcher-semaphore/Dockerfile`: imagen basada en `semaphoreui/semaphore:latest` con `tofu` (y alias `terraform`), `ansible-playbook`, `kubectl`, `jq` y `openssh-client`.
+- `05-launcher-semaphore/docker-compose.yml` y `.env.example`: puerto `3000:3000`, BoltDB persistido en `./data/`, montaje del repositorio en `/workspace/rke2-rancher-platform` y claves SSH en solo lectura. Validado con `docker compose config`.
+- `05-launcher-semaphore/init-project.sh` y scripts `scripts/infra-apply.sh`, `scripts/infra-destroy.sh`: inicialización vía API del proyecto `RKE2-Rancher-Platform`, Key Store, inventario dinámico `03-platform-rke2/inventory.ini` y las 3 Task Templates (`01 - Infra: Apply`, `01 - Infra: Destroy`, `03 - Platform: Bootstrap Rancher & RKE2`).
+- Documentación de despliegue y uso en `05-launcher-semaphore/README.md`.

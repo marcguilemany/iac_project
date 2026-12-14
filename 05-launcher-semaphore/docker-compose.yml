@@ -1,0 +1,33 @@
+# ==============================================================================
+# Lanzador Web de Orquestación: Semaphore UI (Fase 1 OpenTofu + Fase 3 Ansible)
+# ==============================================================================
+services:
+  semaphore:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: rke2-rancher-semaphore:local
+    container_name: rke2-semaphore-ui
+    restart: unless-stopped
+    ports:
+      - "${SEMAPHORE_PORT:-3000}:3000"
+    environment:
+      # Base de datos embebida BoltDB (sin contenedor externo en laboratorio)
+      SEMAPHORE_DB_DIALECT: bolt
+      SEMAPHORE_DB: /var/lib/semaphore/database.boltdb
+      # Usuario administrador inicial
+      SEMAPHORE_ADMIN: ${SEMAPHORE_ADMIN:-admin}
+      SEMAPHORE_ADMIN_NAME: ${SEMAPHORE_ADMIN_NAME:-Admin DevOps}
+      SEMAPHORE_ADMIN_EMAIL: ${SEMAPHORE_ADMIN_EMAIL:-admin@rke2-lab.local}
+      SEMAPHORE_ADMIN_PASSWORD: ${SEMAPHORE_ADMIN_PASSWORD:-ChangeMeLab123!}
+      # Clave de cifrado para Key Store (generar con: head -c32 /dev/urandom | base64)
+      SEMAPHORE_ACCESS_KEY_ENCRYPTION: ${SEMAPHORE_ACCESS_KEY_ENCRYPTION:-gs72mPqyHKHPpMatzwkSR3kP2f+X3l5s3t6m5B8k9c0=}
+      # Configuración de Ansible y rutas de trabajo
+      SEMAPHORE_TMP_PATH: /tmp/semaphore
+      ANSIBLE_HOST_KEY_CHECKING: "False"
+      TZ: ${TZ:-Europe/Madrid}
+    volumes:
+      - ./data:/var/lib/semaphore
+      - ..:/workspace/rke2-rancher-platform
+      - ${SSH_DIR:-~/.ssh}:/home/semaphore/.ssh:ro
+      - ${SSH_DIR:-~/.ssh}:/root/.ssh:ro

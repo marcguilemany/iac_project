@@ -1,0 +1,42 @@
+# ==============================================================================
+# Imagen extendida de Semaphore UI con herramientas IaC listas para usar:
+# OpenTofu (tofu + alias terraform), Ansible (ansible-playbook), kubectl y jq.
+# ==============================================================================
+FROM semaphoreui/semaphore:latest
+
+ARG TOFU_VERSION=1.8.8
+ARG KUBECTL_VERSION=1.31.4
+ARG TARGETARCH=amd64
+
+USER root
+
+# Dependencias base, Ansible y utilidades requeridas por generate-inventory.sh
+RUN apk add --no-cache \
+      ansible \
+      bash \
+      ca-certificates \
+      curl \
+      git \
+      jq \
+      openssh-client \
+      python3 \
+      unzip \
+    && rm -rf /var/cache/apk/*
+
+# Instalar OpenTofu (binario oficial) y crear alias `terraform` -> `tofu`
+RUN curl -fsSL "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_${TARGETARCH}.zip" -o /tmp/tofu.zip \
+    && unzip -q /tmp/tofu.zip tofu -d /usr/local/bin \
+    && chmod +x /usr/local/bin/tofu \
+    && ln -sf /usr/local/bin/tofu /usr/local/bin/terraform \
+    && rm -f /tmp/tofu.zip
+
+# Instalar kubectl
+RUN curl -fsSL "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl" -o /usr/local/bin/kubectl \
+    && chmod +x /usr/local/bin/kubectl
+
+# Directorios de trabajo y datos con permisos para el usuario de Semaphore
+RUN mkdir -p /var/lib/semaphore /workspace/rke2-rancher-platform /home/semaphore/.ssh \
+    && chown -R 1001:0 /var/lib/semaphore /home/semaphore/.ssh
+
+USER 1001
+WORKDIR /workspace/rke2-rancher-platform

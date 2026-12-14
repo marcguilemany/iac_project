@@ -22,10 +22,11 @@ La infraestructura utiliza una arquitectura modular en **2 niveles** y **aislada
 │   ├── virtualbox/      { stack, network, image, storage, compute }
 │   ├── docker-k3d/      { stack, network, image, compute }
 │   ├── kvm-libvirt/     { stack, network, image, storage, compute }
-│   └── vsphere/         { stack, network, image, storage, compute }
+│   ├── vsphere/         { stack, network, image, storage, compute }
+│   └── gcp/             { stack, network, image, storage, compute }
 ├── projects/
 │   ├── _template/                   # Plantilla lista para copiar (README + test/pre/pro)
-│   └── rke2-rancher-platform/       # Proyecto concreto (test, test-k3d, pre, pro)
+│   └── rke2-rancher-platform/       # Proyecto concreto (test, test-k3d, pre, pro, gcp)
 └── scripts/
     └── generate-inventory.sh        # Convierte `tofu output -json` -> inventario Ansible
 ```
@@ -45,7 +46,7 @@ tofu validate
 tofu plan
 tofu apply
 
-# Generar inventario Ansible para la Fase 3
+# Generar inventario Ansible para la Fase 3 (acepta ruta o alias: virtualbox, docker-k3d, kvm-libvirt, vsphere, gcp)
 cd ../../../..
-./01-infra/scripts/generate-inventory.sh 01-infra/projects/rke2-rancher-platform/test
+./01-infra/scripts/generate-inventory.sh virtualbox
 ```

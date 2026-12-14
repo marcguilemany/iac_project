@@ -10,8 +10,10 @@
 #   2. Formato genérico de `_template`: mapa `vms` (agrupa por `vm.group`).
 #
 # Uso:
-#   ./01-infra/scripts/generate-inventory.sh <ruta_entorno> [ruta_salida_inventory]
-# Ejemplo:
+#   ./01-infra/scripts/generate-inventory.sh <proveedor|ruta_entorno> [ruta_salida_inventory]
+# Ejemplos:
+#   ./01-infra/scripts/generate-inventory.sh gcp
+#   ./01-infra/scripts/generate-inventory.sh virtualbox
 #   ./01-infra/scripts/generate-inventory.sh 01-infra/projects/rke2-rancher-platform/test
 # ==============================================================================
 
@@ -20,15 +22,33 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
-ENV_DIR="${1:-}"
+TARGET_ARG="${1:-}"
 OUTPUT_FILE="${2:-${REPO_ROOT}/03-platform-rke2/inventory.ini}"
+
+resolve_env_dir() {
+  local arg="$1"
+  if [[ -d "${arg}" ]]; then
+    echo "${arg}"
+    return
+  fi
+  case "${arg}" in
+    virtualbox|test)      echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/test" ;;
+    docker-k3d|test-k3d)  echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/test-k3d" ;;
+    kvm-libvirt|pre)      echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/pre" ;;
+    vsphere|pro)          echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/pro" ;;
+    gcp|cloud-gcp)        echo "${REPO_ROOT}/01-infra/projects/rke2-rancher-platform/gcp" ;;
+    *)                    echo "${arg}" ;;
+  esac
+}
 
 usage() {
   cat <<EOF
-Uso: $0 <directorio_entorno> [fichero_inventario_salida]
+Uso: $0 <proveedor|directorio_entorno> [fichero_inventario_salida]
 
 Argumentos:
-  directorio_entorno        Ruta al entorno del proyecto
+  proveedor                 Alias rápido de Fase 1: gcp, virtualbox, docker-k3d,
+                            kvm-libvirt o vsphere.
+  directorio_entorno        O bien ruta completa al entorno del proyecto
                             (ej. 01-infra/projects/rke2-rancher-platform/test)
   fichero_inventario_salida Ruta de salida del inventario Ansible
                             (por defecto: 03-platform-rke2/inventory.ini)
@@ -39,10 +59,12 @@ Variables de entorno opcionales:
 EOF
 }
 
-if [[ -z "${ENV_DIR}" || "${ENV_DIR}" == "-h" || "${ENV_DIR}" == "--help" ]]; then
+if [[ -z "${TARGET_ARG}" || "${TARGET_ARG}" == "-h" || "${TARGET_ARG}" == "--help" ]]; then
   usage
   exit 1
 fi
+
+ENV_DIR="$(resolve_env_dir "${TARGET_ARG}")"
 
 if [[ ! -d "${ENV_DIR}" ]]; then
   echo "[ERROR] El directorio del entorno no existe: ${ENV_DIR}" >&2
@@ -78,8 +100,9 @@ mkdir -p "$(dirname "${OUTPUT_FILE}")"
 if echo "${TF_JSON}" | jq -e '.rancher_node.value and .rke2_nodes.value' >/dev/null 2>&1; then
   RANCHER_NAME="$(echo "${TF_JSON}" | jq -r '.rancher_node.value.name')"
   RANCHER_IP_MGMT="$(echo "${TF_JSON}" | jq -r '.rancher_node.value.ip_mgmt')"
-  RANCHER_IP_DMZ="$(echo "${TF_JSON}" | jq -r '.rancher_node.value.ip_dmz')"
-  RANCHER_MAC_DMZ="$(echo "${TF_JSON}" | jq -r '.rancher_node.value.mac_dmz')"
+  RANCHER_IP_DMZ="$(echo "${TF_JSON}" | jq -r '.rancher_node.value.ip_dmz // ""')"
+  RANCHER_IP_LAN="$(echo "${TF_JSON}" | jq -r '.rancher_node.value.ip_lan // ""')"
+  RANCHER_MAC_DMZ="$(echo "${TF_JSON}" | jq -r '.rancher_node.value.mac_dmz // ""')"
   RANCHER_USER="$(echo "${TF_JSON}" | jq -r '.rancher_node.value.ssh_user // "devops"')"
 
   {
@@ -90,8 +113,8 @@ if echo "${TF_JSON}" | jq -e '.rancher_node.value and .rke2_nodes.value' >/dev/n
     echo "# =============================================================================="
     echo ""
     echo "[rancher_mgmt]"
-    printf "%s ansible_host=%s ansible_user=%s node_ip_dmz=%s node_mac_dmz=%s\n" \
-      "${RANCHER_NAME}" "${RANCHER_IP_MGMT}" "${RANCHER_USER}" "${RANCHER_IP_DMZ}" "${RANCHER_MAC_DMZ}"
+    printf "%s ansible_host=%s ansible_user=%s node_ip_dmz=%s node_ip_lan=%s node_mac_dmz=%s\n" \
+      "${RANCHER_NAME}" "${RANCHER_IP_MGMT}" "${RANCHER_USER}" "${RANCHER_IP_DMZ}" "${RANCHER_IP_LAN}" "${RANCHER_MAC_DMZ}"
     echo ""
     echo "[rke2_cluster]"
     echo "${TF_JSON}" | jq -r '.rke2_nodes.value[] | "\(.name) ansible_host=\(.ip_mgmt) ansible_user=\(.ssh_user // "devops") node_ip_dmz=\(.ip_dmz) node_ip_lan=\(.ip_lan) node_mac_dmz=\(.mac_dmz) node_mac_lan=\(.mac_lan) rke2_roles=\((.roles // ["etcd","controlplane","worker"]) | join(","))"'

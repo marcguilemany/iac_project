@@ -24,6 +24,10 @@ terraform.rc
 **/*.qcow2
 **/*.iso
 
+# Lanzador Semaphore UI (datos BoltDB y secretos locales)
+05-launcher-semaphore/data/
+05-launcher-semaphore/.env
+
 # Sistema operativo
 .DS_Store
 Thumbs.db
