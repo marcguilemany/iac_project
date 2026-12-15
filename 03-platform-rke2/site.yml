@@ -12,6 +12,25 @@
   gather_facts: true
 
   tasks:
+    - name: "Establecer hostname del nodo según el inventario"
+      ansible.builtin.hostname:
+        name: "{{ inventory_hostname }}"
+
+    - name: "Asegurar clave SSH y sudo sin contraseña para el usuario devops"
+      ansible.builtin.shell: |
+        set -euo pipefail
+        if id devops >/dev/null 2>&1 && [[ -f /root/.ssh/authorized_keys ]]; then
+          install -d -m 0700 -o devops /home/devops/.ssh
+          cp /root/.ssh/authorized_keys /home/devops/.ssh/authorized_keys
+          chown -R devops: /home/devops/.ssh
+          chmod 0600 /home/devops/.ssh/authorized_keys
+          echo "devops ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/90-devops-nopasswd
+          chmod 0440 /etc/sudoers.d/90-devops-nopasswd
+        fi
+      args:
+        executable: /bin/bash
+      changed_when: false
+
     - name: "Deshabilitar swap en caliente"
       ansible.builtin.command: swapoff -a
       changed_when: false
