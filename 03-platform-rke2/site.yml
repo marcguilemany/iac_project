@@ -248,18 +248,18 @@
     - name: "Ejecutar OpenTofu (03-platform-rke2/tofu) para crear clúster RKE2 y GitRepo de Fleet"
       delegate_to: localhost
       become: false
+      environment:
+        TF_VAR_rancher_token_key: "{{ rancher_login.json.token }}"
       ansible.builtin.shell: |
         set -euo pipefail
         tofu -chdir="{{ playbook_dir }}/tofu" init -input=false
         tofu -chdir="{{ playbook_dir }}/tofu" apply -input=false -auto-approve \
           -var="rancher_api_url=https://{{ rancher_hostname }}" \
-          -var="rancher_token_key={{ rancher_login.json.token }}" \
           -var="rancher_mgmt_kubeconfig={{ playbook_dir }}/kubeconfigs/rancher-mgmt.yaml" \
           -var="gitea_repo_url={{ gitea_repo_url }}" \
           -var="gitea_branch={{ gitea_branch }}"
       args:
         executable: /bin/bash
-      no_log: true
 
     - name: "Extraer comando de registro de nodos RKE2 desde outputs de OpenTofu"
       delegate_to: localhost

@@ -107,7 +107,7 @@ resource "null_resource" "apply_fleet_gitrepo" {
   provisioner "local-exec" {
     interpreter = ["bash", "-euo", "pipefail", "-c"]
     command     = <<-EOT
-      kubectl --kubeconfig "${self.triggers.kubeconfig}" apply -f "${local_file.fleet_gitrepo_manifest.filename}"
+      kubectl --kubeconfig "${self.triggers.kubeconfig}" --insecure-skip-tls-verify apply -f "${local_file.fleet_gitrepo_manifest.filename}"
     EOT
   }
 
