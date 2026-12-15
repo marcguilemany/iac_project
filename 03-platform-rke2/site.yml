@@ -31,6 +31,19 @@
         executable: /bin/bash
       changed_when: false
 
+    - name: "Registrar nodo en SUSE Customer Center (opcional si se define SCC_REG_CODE)"
+      ansible.builtin.shell: |
+        set -euo pipefail
+        if command -v SUSEConnect >/dev/null 2>&1; then
+          if ! SUSEConnect --status-text 2>/dev/null | grep -q "Registered"; then
+            SUSEConnect -r "{{ lookup('env', 'SCC_REG_CODE') }}"
+          fi
+        fi
+      args:
+        executable: /bin/bash
+      when: (lookup('env', 'SCC_REG_CODE') | default('', true) | length) > 0
+      no_log: true
+
     - name: "Deshabilitar swap en caliente"
       ansible.builtin.command: swapoff -a
       changed_when: false
@@ -109,17 +122,21 @@
 
   tasks:
     - name: "Comprobar si RKE2 Server ya está instalado en el nodo de gestión"
-      ansible.builtin.stat:
-        path: /usr/local/bin/rke2
+      ansible.builtin.shell: |
+        test -x /usr/local/bin/rke2 || test -x /opt/rke2/bin/rke2
+      args:
+        executable: /bin/bash
       register: rke2_mgmt_bin
+      failed_when: false
+      changed_when: false
 
     - name: "Instalar RKE2 Server (Single-Node) en rancher-mgmt"
       ansible.builtin.shell: |
         set -euo pipefail
-        curl -sfL https://get.rke2.io | INSTALL_RKE2_VERSION="{{ rke2_version }}" sh -
+        curl -sfL https://get.rke2.io | INSTALL_RKE2_METHOD=tar INSTALL_RKE2_VERSION="{{ rke2_version }}" sh -
       args:
         executable: /bin/bash
-      when: not rke2_mgmt_bin.stat.exists
+      when: rke2_mgmt_bin.rc != 0
 
     - name: "Habilitar y arrancar rke2-server.service"
       ansible.builtin.systemd:
