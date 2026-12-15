@@ -28,3 +28,9 @@ spec:
       port: 8443
       targetPort: {{ .Values.containerPorts.platformHttps }}
       protocol: TCP
+    {{- if .Values.service.exposeServiceLayerDirect }}
+    - name: https-sl-direct
+      port: 50000
+      targetPort: {{ .Values.containerPorts.serviceLayerDirect }}
+      protocol: TCP
+    {{- end }}

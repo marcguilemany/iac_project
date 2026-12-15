@@ -155,6 +155,7 @@ create_bash_template() {
   local name="$1"
   local script="$2"
   local desc="$3"
+  local survey="${4:-${PROVIDER_SURVEY}}"
   curl -fsSL -b "${COOKIE_JAR}" -X POST "${SEMAPHORE_URL}/api/project/${PROJECT_ID}/templates" \
     -H "Content-Type: application/json" \
     -d "$(jq -n \
@@ -165,7 +166,7 @@ create_bash_template() {
       --arg name "${name}" \
       --arg script "${script}" \
       --arg desc "${desc}" \
-      --argjson survey "${PROVIDER_SURVEY}" \
+      --argjson survey "${survey}" \
       '{
         project_id: $pid,
         inventory_id: $iid,
@@ -217,4 +218,68 @@ curl -fsSL -b "${COOKIE_JAR}" -X POST "${SEMAPHORE_URL}/api/project/${PROJECT_ID
       description: "Ejecuta ansible-playbook -i 03-platform-rke2/inventory.ini 03-platform-rke2/site.yml"
     }')" >/dev/null
 
-echo "[OK] Proyecto '${PROJECT_NAME}' actualizado con las 5 Task Templates (Init, Plan, Apply, Destroy, Bootstrap)."
+# ------------------------------------------------------------------------------
+# Survey Variables y Task Templates de Fase 4 (Despliegue rápido de Tenants/Pods)
+# ------------------------------------------------------------------------------
+TENANT_NS_TLS_SURVEY='[
+  {"name": "TENANT_NAME", "title": "Nombre del Tenant (ej. seidor-argentina, mexico, colombia, chile)", "type": "", "required": true},
+  {"name": "TENANT_REGION", "title": "Región / CPD", "type": "enum", "required": true, "values": [{"name": "Europa (europa)", "value": "europa"}, {"name": "USA (usa)", "value": "usa"}]},
+  {"name": "TENANT_DOMAIN", "title": "Dominio FQDN (ej. argdemo.seidor.com.ar)", "type": "", "required": true},
+  {"name": "TLS_CERT_PATH", "title": "Ruta .crt (vacío = autofirmado lab)", "type": "", "required": false},
+  {"name": "TLS_KEY_PATH", "title": "Ruta .key (vacío = autofirmado lab)", "type": "", "required": false}
+]'
+
+TENANT_FULL_SURVEY='[
+  {"name": "TENANT_NAME", "title": "Nombre del Tenant (ej. seidor-argentina, mexico, colombia, chile)", "type": "", "required": true},
+  {"name": "TENANT_REGION", "title": "Región / CPD", "type": "enum", "required": true, "values": [{"name": "Europa (europa)", "value": "europa"}, {"name": "USA (usa)", "value": "usa"}]},
+  {"name": "TENANT_DOMAIN", "title": "Dominio FQDN principal (ej. argdemo.seidor.com.ar)", "type": "", "required": true},
+  {"name": "EXTRA_SERVER_NAMES", "title": "Dominios/IPs extra separados por coma (opcional)", "type": "", "required": false},
+  {"name": "VIP_DMZ", "title": "VIP MetalLB en DMZ (lab: 192.168.56.201-250)", "type": "", "required": true},
+  {"name": "SAPHA_IP", "title": "IP Backend SAP HANA / SLD / WebClient (ej. 10.234.104.2)", "type": "", "required": true},
+  {"name": "SAPINT_IP", "title": "IP Backend SAP Integración BAS / B1i (ej. 10.234.104.3)", "type": "", "required": true},
+  {"name": "EXPOSE_SL_50000", "title": "Exponer puerto directo 50000 (Service Layer)", "type": "enum", "required": true, "values": [{"name": "Sí (true)", "value": "true"}, {"name": "No (false)", "value": "false"}]},
+  {"name": "ENABLE_MULTUS", "title": "Activar interfaz LAN Multus (false en lab VirtualBox)", "type": "enum", "required": true, "values": [{"name": "No - Laboratorio (false)", "value": "false"}, {"name": "Sí - Producción CPD (true)", "value": "true"}]},
+  {"name": "REPLICAS", "title": "Réplicas NGINX HA (mínimo 2)", "type": "enum", "required": true, "values": [{"name": "2 réplicas (HA)", "value": "2"}, {"name": "3 réplicas", "value": "3"}]}
+]'
+
+TENANT_DEPLOY_SURVEY='[
+  {"name": "TENANT_NAME", "title": "Nombre del Tenant existente (ej. seidor-argentina)", "type": "", "required": true},
+  {"name": "TENANT_REGION", "title": "Región / CPD", "type": "enum", "required": true, "values": [{"name": "Europa (europa)", "value": "europa"}, {"name": "USA (usa)", "value": "usa"}]}
+]'
+
+TENANT_DESTROY_SURVEY='[
+  {"name": "TENANT_NAME", "title": "Nombre del Tenant a eliminar", "type": "", "required": true},
+  {"name": "DELETE_NAMESPACE", "title": "Eliminar también el Namespace", "type": "enum", "required": true, "values": [{"name": "Sí (true)", "value": "true"}, {"name": "No, solo Helm release (false)", "value": "false"}]}
+]'
+
+create_bash_template \
+  "04a - Tenant: Crear Namespace y Secret TLS" \
+  "05-launcher-semaphore/scripts/tenant-namespace-tls.sh" \
+  "Crea el namespace tenant-<nombre> y su Secret TLS (autofirmado automático si no se pasan rutas)" \
+  "${TENANT_NS_TLS_SURVEY}"
+
+create_bash_template \
+  "04b - Tenant: Generar Manifiesto GitOps (fleet.yaml)" \
+  "05-launcher-semaphore/scripts/tenant-generate-fleet.sh" \
+  "Genera 04-product-workloads/tenants/<region>/<nombre>/fleet.yaml con el formulario" \
+  "${TENANT_FULL_SURVEY}"
+
+create_bash_template \
+  "04c - Tenant: Desplegar / Actualizar Pod NGINX (Helm)" \
+  "05-launcher-semaphore/scripts/tenant-deploy-pod.sh" \
+  "Instala o actualiza el Helm Chart sap-b1-tenant en el clúster RKE2 desde fleet.yaml" \
+  "${TENANT_DEPLOY_SURVEY}"
+
+create_bash_template \
+  "04d - Tenant: Todo en Uno (Namespace + TLS + fleet.yaml + Pod)" \
+  "05-launcher-semaphore/scripts/tenant-all-in-one.sh" \
+  "Crea un escenario completo de cliente (Namespace + Secret TLS + fleet.yaml + Pod NGINX) en 1 clic" \
+  "${TENANT_FULL_SURVEY}"
+
+create_bash_template \
+  "04e - Tenant: Eliminar Tenant (Pod + Namespace)" \
+  "05-launcher-semaphore/scripts/tenant-destroy.sh" \
+  "Desinstala el release Helm del tenant y opcionalmente elimina su namespace" \
+  "${TENANT_DESTROY_SURVEY}"
+
+echo "[OK] Proyecto '${PROJECT_NAME}' actualizado con las 10 Task Templates (Fase 1, Fase 3 y Fase 4 Tenants)."

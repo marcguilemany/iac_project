@@ -6,11 +6,12 @@ FROM semaphoreui/semaphore:latest
 
 ARG TOFU_VERSION=1.8.8
 ARG KUBECTL_VERSION=1.31.4
+ARG HELM_VERSION=3.16.4
 ARG TARGETARCH=amd64
 
 USER root
 
-# Dependencias base, Ansible y utilidades requeridas por generate-inventory.sh
+# Dependencias base, Ansible, openssl y utilidades requeridas por los wrappers IaC
 RUN apk add --no-cache \
       ansible \
       bash \
@@ -19,7 +20,9 @@ RUN apk add --no-cache \
       git \
       jq \
       openssh-client \
+      openssl \
       python3 \
+      tar \
       unzip \
     && rm -rf /var/cache/apk/*
 
@@ -33,6 +36,13 @@ RUN curl -fsSL "https://github.com/opentofu/opentofu/releases/download/v${TOFU_V
 # Instalar kubectl
 RUN curl -fsSL "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl" -o /usr/local/bin/kubectl \
     && chmod +x /usr/local/bin/kubectl
+
+# Instalar Helm 3 para despliegues rápidos de Tenants/Pods desde Semaphore UI
+RUN curl -fsSL "https://get.helm.sh/helm-v${HELM_VERSION}-linux-${TARGETARCH}.tar.gz" -o /tmp/helm.tgz \
+    && tar -xzf /tmp/helm.tgz -C /tmp \
+    && mv "/tmp/linux-${TARGETARCH}/helm" /usr/local/bin/helm \
+    && chmod +x /usr/local/bin/helm \
+    && rm -rf /tmp/helm.tgz "/tmp/linux-${TARGETARCH}"
 
 # Instalar wrapper SSH de VBoxManage para operar VirtualBox en el host WSL2/Windows
 COPY scripts/vboxmanage-ssh-wrapper.sh /usr/local/bin/VBoxManage

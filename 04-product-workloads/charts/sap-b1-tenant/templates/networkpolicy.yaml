@@ -26,6 +26,10 @@ spec:
           port: {{ .Values.containerPorts.webclientHttps }}
         - protocol: TCP
           port: {{ .Values.containerPorts.platformHttps }}
+        {{- if .Values.service.exposeServiceLayerDirect }}
+        - protocol: TCP
+          port: {{ .Values.containerPorts.serviceLayerDirect }}
+        {{- end }}
   egress:
     # Resolución DNS contra CoreDNS exclusivamente
     - to:

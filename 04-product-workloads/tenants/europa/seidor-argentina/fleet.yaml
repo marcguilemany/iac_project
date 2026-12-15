@@ -1,0 +1,86 @@
+# ==============================================================================
+# Tenant Fleet — Europa (CPD G): seidor-argentina
+#
+# Cómo se vincula la configuración de NGINX al Pod:
+#   1. Este `fleet.yaml` referencia el Helm Chart `../../../charts/sap-b1-tenant`.
+#   2. El Chart renderiza el ConfigMap `sap-b1-proxy-seidor-argentina-nginx`
+#      (templates/configmap-nginx.yaml) con los 3 ficheros de tu NGINX:
+#        - /etc/nginx/b1c_proxy_common.conf
+#        - /etc/nginx/b1c_proxy_common_ext.conf
+#        - /etc/nginx/nginx.conf  (equivalente a b1c_extAddress.conf)
+#   3. El Deployment monta esos 3 ficheros en solo lectura dentro del Pod NGINX
+#      no-root (UID 101) y recicla automáticamente los Pods si cambia la config
+#      (anotación checksum/config).
+# ==============================================================================
+defaultNamespace: tenant-seidor-argentina
+helm:
+  chart: ../../../charts/sap-b1-tenant
+  releaseName: sap-b1-seidor-argentina
+  values:
+    tenant:
+      name: "seidor-argentina"
+      region: "europa"
+      domain: "argdemo.seidor.com.ar"
+      extraServerNames:
+        - "sapproxy-argdemo.argdemo.cloud"
+        - "10.234.104.25"
+      createNamespace: false
+
+    replicaCount: 2
+
+    service:
+      # VIP dentro del pool de laboratorio VirtualBox (192.168.56.200-250).
+      # En producción Europa (CPD G), cambiar a rango 100.72.9.140-250.
+      loadBalancerIP: "192.168.56.201"
+      # Expone también el servidor HTTPS directo del puerto 50000 (Service Layer)
+      exposeServiceLayerDirect: true
+
+    # Desactivado en laboratorio VirtualBox (1 sola red Host-Only); activar en CPD con eth1 LAN
+    multus:
+      enabled: false
+      networkAttachmentDefinition: "default/lan-sap-europa"
+
+    # Resolución interna de hostnames backend (ajustar IP real de sapint-argdemo si difiere)
+    hostAliases:
+      - ip: "10.234.104.2"
+        hostnames:
+          - "sapha-argdemo"
+      - ip: "10.234.104.3"
+        hostnames:
+          - "sapint-argdemo"
+
+    # Certificado TLS wildcard montado como Secret de Kubernetes (nunca en Git):
+    #   kubectl -n tenant-seidor-argentina create secret tls seidor-argentina-tls \
+    #     --cert=Wildcard_seidor2026.crt --key=Wildcard_seidor2026.key
+    tls:
+      secretName: "seidor-argentina-tls"
+      internalCaSecretName: ""
+
+    # Backends internos SAP B1 (IPs usadas en upstreams NGINX y NetworkPolicy egress)
+    backends:
+      # sapha-argdemo (10.234.104.2)
+      webClient:
+        host: "10.234.104.2"
+        port: 443
+      sld:
+        host: "10.234.104.2"
+        port: 40000
+      keycloak:
+        host: "10.234.104.2"
+        port: 40020
+      serviceLayer:
+        host: "10.234.104.2"
+        port: 50000
+      analytics:
+        host: "10.234.104.2"
+        port: 40003
+      mobileService:
+        host: "10.234.104.2"
+        port: 40005
+      # sapint-argdemo (ajustar IP si difiere de 10.234.104.3)
+      bas:
+        host: "10.234.104.3"
+        port: 8100
+      b1i:
+        host: "10.234.104.3"
+        port: 8443

@@ -8,8 +8,10 @@ tenant:
   name: "demo"
   # Región / CPD ("europa" o "usa")
   region: "europa"
-  # Dominio público FQDN expuesto al cliente (SNI TLS)
+  # Dominio público principal FQDN expuesto al cliente (SNI TLS)
   domain: "sapb1-demo.example.com"
+  # Nombres/IPs adicionales aceptados en `server_name` de NGINX
+  extraServerNames: []
   # Crear el Namespace desde el chart (desactivar si Fleet ya crea el targetNamespace)
   createNamespace: false
 
@@ -25,17 +27,23 @@ containerPorts:
   http: 8080
   webclientHttps: 8444
   platformHttps: 8443
+  serviceLayerDirect: 50000
 
 # Exposición externa consolidada en 1 única VIP fija en DMZ (MetalLB)
 service:
   type: LoadBalancer
   loadBalancerIP: "100.72.9.140"
+  # Habilitar exposición directa HTTPS en puerto 50000 hacia Service Layer
+  exposeServiceLayerDirect: false
   annotations: {}
 
 # Segunda interfaz Multus conectada a la VLAN LAN privada hacia los backends SAP
 multus:
   enabled: true
   networkAttachmentDefinition: "default/lan-sap-europa"
+
+# Entradas opcionales de /etc/hosts en el Pod (útil si upstreams usan hostnames internos)
+hostAliases: []
 
 # Referencias a Secrets TLS en Kubernetes (nunca commitear .crt/.key en Git)
 tls:
@@ -47,39 +55,40 @@ tls:
 backends:
   # VM Web Client Fiori (:443)
   webClient:
-    host: "10.234.104.10"
+    host: "10.234.104.2"
     port: 443
-  # VM SLD / Keycloak / Service Layer / Analytics / Mobile
+  # VM SLD / Keycloak / Service Layer / Analytics / Mobile (ej. sapha)
   sld:
-    host: "10.234.104.11"
+    host: "10.234.104.2"
     port: 40000
   keycloak:
-    host: "10.234.104.11"
+    host: "10.234.104.2"
     port: 40020
   serviceLayer:
-    host: "10.234.104.11"
+    host: "10.234.104.2"
     port: 50000
   analytics:
-    host: "10.234.104.11"
+    host: "10.234.104.2"
     port: 40003
   mobileService:
-    host: "10.234.104.11"
+    host: "10.234.104.2"
     port: 40005
-  # VM BAS / B1i Integration Framework
+  # VM BAS / B1i Integration Framework (ej. sapint)
   bas:
-    host: "10.234.104.12"
+    host: "10.234.104.3"
     port: 8100
   b1i:
-    host: "10.234.104.12"
+    host: "10.234.104.3"
     port: 8443
 
-# Parámetros NGINX validados para OIDC/SAML y Service Layer
+# Parámetros NGINX validados en producción para SAP B1 (OIDC/SAML, Service Layer y WebClient)
 nginx:
   clientMaxBodySize: "100M"
   proxyBufferSize: "128k"
   proxyBuffers: "4 256k"
   proxyBusyBuffersSize: "256k"
   serviceLayerTimeout: "300s"
+  webClientTimeout: "86400s"
   proxySslVerify: "off"
 
 # Recursos y disponibilidad (HA)

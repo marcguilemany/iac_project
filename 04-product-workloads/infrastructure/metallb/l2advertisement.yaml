@@ -1,5 +1,7 @@
 # ==============================================================================
-# MetalLB L2Advertisement — Publicación ARP de VIPs en interfaz DMZ (eth0)
+# MetalLB L2Advertisement — Publicación ARP de VIPs en interfaz DMZ
+# Sin filtrar por nombre fijo de NIC para funcionar tanto en VirtualBox (enp0s8)
+# como en VMware/KVM (eth0).
 # ==============================================================================
 apiVersion: metallb.io/v1beta1
 kind: L2Advertisement
@@ -11,5 +13,3 @@ spec:
     - dmz-vip-pool-europa
     - dmz-vip-pool-usa
     - dmz-vip-pool-lab
-  interfaces:
-    - eth0

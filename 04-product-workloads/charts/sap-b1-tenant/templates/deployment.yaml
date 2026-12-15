@@ -26,6 +26,10 @@ spec:
         k8s.v1.cni.cncf.io/networks: {{ .Values.multus.networkAttachmentDefinition | quote }}
         {{- end }}
     spec:
+      {{- with .Values.hostAliases }}
+      hostAliases:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 101
@@ -60,6 +64,11 @@ spec:
             - name: platform-https
               containerPort: {{ .Values.containerPorts.platformHttps }}
               protocol: TCP
+            {{- if .Values.service.exposeServiceLayerDirect }}
+            - name: sl-direct
+              containerPort: {{ .Values.containerPorts.serviceLayerDirect }}
+              protocol: TCP
+            {{- end }}
           readinessProbe:
             tcpSocket:
               port: {{ .Values.containerPorts.webclientHttps }}
@@ -76,6 +85,14 @@ spec:
             - name: nginx-config
               mountPath: /etc/nginx/nginx.conf
               subPath: nginx.conf
+              readOnly: true
+            - name: nginx-config
+              mountPath: /etc/nginx/b1c_proxy_common.conf
+              subPath: b1c_proxy_common.conf
+              readOnly: true
+            - name: nginx-config
+              mountPath: /etc/nginx/b1c_proxy_common_ext.conf
+              subPath: b1c_proxy_common_ext.conf
               readOnly: true
             - name: tls-certs
               mountPath: /etc/nginx/tls

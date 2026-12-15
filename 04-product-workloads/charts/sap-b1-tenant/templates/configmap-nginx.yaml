@@ -6,6 +6,16 @@ metadata:
   labels:
     {{- include "sap-b1-tenant.labels" . | nindent 4 }}
 data:
+  # Cabeceras comunes SAP B1 (equivalente a /etc/nginx/b1c_proxy_common.conf)
+  b1c_proxy_common.conf: |
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+  # Cabecera de dirección externa SAP B1 (equivalente a /etc/nginx/b1c_proxy_common_ext.conf)
+  b1c_proxy_common_ext.conf: |
+    proxy_set_header 'sap.b1.extAddress' 'true';
+
+  # Configuración principal del Pod NGINX no-root (equivalente a b1c_extAddress.conf)
   nginx.conf: |
     worker_processes auto;
     pid /tmp/nginx.pid;
@@ -44,84 +54,212 @@ data:
             ''      close;
         }
 
-        # Upstreams SAP Business One (tráfico privado vía interfaz Multus LAN net1)
-        upstream WebClient       { server {{ .Values.backends.webClient.host }}:{{ .Values.backends.webClient.port }}; }
-        upstream SLDService      { server {{ .Values.backends.sld.host }}:{{ .Values.backends.sld.port }}; }
-        upstream B1as            { server {{ .Values.backends.keycloak.host }}:{{ .Values.backends.keycloak.port }}; }
-        upstream ServiceLayer    { server {{ .Values.backends.serviceLayer.host }}:{{ .Values.backends.serviceLayer.port }}; }
-        upstream AnalyticService { server {{ .Values.backends.analytics.host }}:{{ .Values.backends.analytics.port }}; }
-        upstream BASService      { server {{ .Values.backends.bas.host }}:{{ .Values.backends.bas.port }}; }
-        upstream B1iService      { server {{ .Values.backends.b1i.host }}:{{ .Values.backends.b1i.port }}; }
-        upstream MobileService   { server {{ .Values.backends.mobileService.host }}:{{ .Values.backends.mobileService.port }}; }
+        # ======================================================================
+        # UPSTREAMS (Servidores Backend SAP B1 vía interfaz Multus LAN net1)
+        # ======================================================================
+        upstream SLDService            { server {{ .Values.backends.sld.host }}:{{ .Values.backends.sld.port }}; }
+        upstream BASService            { server {{ .Values.backends.bas.host }}:{{ .Values.backends.bas.port }}; }
+        upstream AnalyticService       { server {{ .Values.backends.analytics.host }}:{{ .Values.backends.analytics.port }}; }
+        upstream B1iService            { server {{ .Values.backends.b1i.host }}:{{ .Values.backends.b1i.port }}; }
+        upstream MobileService         { server {{ .Values.backends.mobileService.host }}:{{ .Values.backends.mobileService.port }}; }
+        upstream WebClient             { server {{ .Values.backends.webClient.host }}:{{ .Values.backends.webClient.port }}; }
+        upstream B1as                  { server {{ .Values.backends.keycloak.host }}:{{ .Values.backends.keycloak.port }}; }
+        upstream ServiceLayer          { server {{ .Values.backends.serviceLayer.host }}:{{ .Values.backends.serviceLayer.port }}; }
+        upstream backend_service_layer { server {{ .Values.backends.serviceLayer.host }}:{{ .Values.backends.serviceLayer.port }}; }
 
         # Rechazo de conexiones TLS sin SNI válido
         server {
             listen {{ .Values.containerPorts.webclientHttps }} ssl default_server;
             listen {{ .Values.containerPorts.platformHttps }} ssl default_server;
+            {{- if .Values.service.exposeServiceLayerDirect }}
+            listen {{ .Values.containerPorts.serviceLayerDirect }} ssl default_server;
+            {{- end }}
             ssl_reject_handshake on;
         }
 
-        # Puerto 80 -> 8080: Redirección permanente 301 hacia HTTPS
+        # ======================================================================
+        # PUERTO 80 -> 8080: Redirección permanente 301 hacia HTTPS
+        # ======================================================================
         server {
             listen {{ .Values.containerPorts.http }};
-            server_name {{ .Values.tenant.domain }};
+            server_name {{ .Values.tenant.domain }}{{ range .Values.tenant.extraServerNames }} {{ . }}{{ end }};
             return 301 https://$host$request_uri;
         }
 
-        # Puerto 443 -> 8444: Exclusivo para Web Client (Fiori)
-        # IMPORTANTE: nunca enrutar /auth del puerto 443 hacia Keycloak (:40020)
-        server {
-            listen {{ .Values.containerPorts.webclientHttps }} ssl;
-            http2 on;
-            server_name {{ .Values.tenant.domain }};
-
-            ssl_certificate     /etc/nginx/tls/tls.crt;
-            ssl_certificate_key /etc/nginx/tls/tls.key;
-            ssl_protocols       TLSv1.2 TLSv1.3;
-            ssl_prefer_server_ciphers on;
-
-            proxy_ssl_verify {{ .Values.nginx.proxySslVerify }};
-            {{- if .Values.tls.internalCaSecretName }}
-            proxy_ssl_trusted_certificate /etc/nginx/ca/ca.crt;
-            {{- end }}
-
-            # Bloqueo de extensiones peligrosas y ficheros ocultos (excepto /.well-known)
-            location ~* \.(exe|sh)$|/\.(?!well-known) {
-                deny all;
-            }
-
-            location ~ ^/(auth/auth/|auth/sp/|webx|sapui5|tcli|gate|anly) {
-                proxy_pass https://WebClient;
-                proxy_http_version 1.1;
-                proxy_set_header Upgrade $http_upgrade;
-                proxy_set_header Connection $connection_upgrade;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto https;
-            }
-
-            location / {
-                proxy_pass https://WebClient;
-                proxy_http_version 1.1;
-                proxy_set_header Upgrade $http_upgrade;
-                proxy_set_header Connection $connection_upgrade;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto https;
-            }
-        }
-
-        # Puerto 8443 -> 8443: Concentrador de servicios centrales de plataforma SAP B1
+        # ======================================================================
+        # SERVIDOR PUERTO 8443 -> 8443 (SLD, BAS, Analytics, B1i, Mobile, B1AS)
+        # ======================================================================
         server {
             listen {{ .Values.containerPorts.platformHttps }} ssl;
             http2 on;
-            server_name {{ .Values.tenant.domain }};
+            server_name {{ .Values.tenant.domain }}{{ range .Values.tenant.extraServerNames }} {{ . }}{{ end }};
 
-            ssl_certificate     /etc/nginx/tls/tls.crt;
-            ssl_certificate_key /etc/nginx/tls/tls.key;
-            ssl_protocols       TLSv1.2 TLSv1.3;
+            ssl_certificate           /etc/nginx/tls/tls.crt;
+            ssl_certificate_key       /etc/nginx/tls/tls.key;
+            ssl_protocols             TLSv1.2 TLSv1.3;
+            ssl_ciphers               HIGH:!aNULL:!MD5;
+            ssl_prefer_server_ciphers on;
+
+            proxy_ssl_verify {{ .Values.nginx.proxySslVerify }};
+            {{- if .Values.tls.internalCaSecretName }}
+            proxy_ssl_trusted_certificate /etc/nginx/ca/ca.crt;
+            {{- end }}
+
+            set $serverhost $host:8443;
+
+            # 1. Control Center (Consola Web SLD - Archivos estáticos del .WAR)
+            location /ControlCenter {
+                root /usr/share/nginx/html;
+                index index.html index.htm;
+                try_files $uri $uri/ =404;
+            }
+
+            # 2. SLD Service (API / Endpoints dinámicos de SLD)
+            location ~* ^/sld(/.*)?$ {
+                include /etc/nginx/b1c_proxy_common.conf;
+                include /etc/nginx/b1c_proxy_common_ext.conf;
+
+                proxy_set_header HOST $host:8443;
+                proxy_pass https://SLDService;
+            }
+
+            # 3. Service Layer (:50000) con buffering desactivado y cookies SameSite=None
+            location ^~ /b1s {
+                include /etc/nginx/b1c_proxy_common.conf;
+                include /etc/nginx/b1c_proxy_common_ext.conf;
+
+                proxy_set_header Host $host:8443;
+                proxy_set_header X-Forwarded-Host $host;
+                proxy_set_header X-Forwarded-Port 8443;
+                proxy_set_header X-Forwarded-Proto https;
+
+                proxy_cookie_path / "/; Secure; HttpOnly; SameSite=None";
+
+                proxy_buffering off;
+                proxy_request_buffering off;
+
+                proxy_connect_timeout 90s;
+                proxy_send_timeout    {{ .Values.nginx.serviceLayerTimeout }};
+                proxy_read_timeout    {{ .Values.nginx.serviceLayerTimeout }};
+
+                proxy_pass https://ServiceLayer;
+            }
+
+            # 4. Integration Framework (B1i)
+            location ~* ^(/B1iXcellerator) {
+                client_max_body_size 30m;
+
+                include /etc/nginx/b1c_proxy_common.conf;
+                include /etc/nginx/b1c_proxy_common_ext.conf;
+
+                proxy_set_header HOST $host:8443;
+                proxy_pass https://B1iService;
+            }
+
+            # 5. Analytics Platform
+            location ~* ^(/Enablement|/IMCC|/sap|/DemandPlanning|/b1a-lib) {
+                include /etc/nginx/b1c_proxy_common.conf;
+                include /etc/nginx/b1c_proxy_common_ext.conf;
+
+                proxy_set_header HOST $host:8443;
+                proxy_pass https://AnalyticService;
+            }
+
+            # 6. BAS Gate Keeper (WebSocket & Dispatcher)
+            location = /dispatcher/WebSocketService {
+                proxy_http_version 1.1;
+                proxy_set_header Upgrade $http_upgrade;
+                proxy_set_header Connection "upgrade";
+
+                include /etc/nginx/b1c_proxy_common.conf;
+                include /etc/nginx/b1c_proxy_common_ext.conf;
+
+                proxy_pass https://BASService;
+            }
+
+            location ~* (/help|/help/.*) {
+                include /etc/nginx/b1c_proxy_common.conf;
+                include /etc/nginx/b1c_proxy_common_ext.conf;
+
+                proxy_pass https://BASService;
+            }
+
+            location ~* (/dispatcher|/dispatcher/.*) {
+                include /etc/nginx/b1c_proxy_common.conf;
+                include /etc/nginx/b1c_proxy_common_ext.conf;
+
+                proxy_set_header HOST $host:8443;
+                proxy_pass https://BASService;
+            }
+
+            # 7. Mobile Service
+            location ~* (/mobileservice|/mobileservice/.*) {
+                include /etc/nginx/b1c_proxy_common.conf;
+                include /etc/nginx/b1c_proxy_common_ext.conf;
+
+                proxy_set_header HOST $host:8443;
+                proxy_pass https://MobileService;
+            }
+
+            # 8. Authentication Server (B1AS / Keycloak) — sin barra final en proxy_pass
+            location ^~ /auth/ {
+                rewrite ^/auth/auth/(.*)$ /auth/$1 break;
+
+                include /etc/nginx/b1c_proxy_common.conf;
+                include /etc/nginx/b1c_proxy_common_ext.conf;
+
+                proxy_set_header Host $serverhost;
+                proxy_set_header X-Forwarded-Host $host;
+                proxy_set_header X-Forwarded-Server $host;
+                proxy_set_header X-Forwarded-Port 8443;
+                proxy_set_header X-Forwarded-Proto https;
+
+                proxy_redirect https://$host/auth/auth/ https://$host/auth/;
+                proxy_redirect http://$host/auth/auth/ https://$host/auth/;
+
+                proxy_pass https://B1as;
+
+                proxy_http_version 1.1;
+                proxy_set_header Upgrade $http_upgrade;
+                proxy_set_header Connection "upgrade";
+
+                proxy_connect_timeout 90s;
+                proxy_send_timeout    90s;
+                proxy_read_timeout    90s;
+            }
+
+            # 9. Extension Manager
+            location ~* (/ExtensionManager|/ExtensionManager/.*) {
+                include /etc/nginx/b1c_proxy_common.conf;
+                include /etc/nginx/b1c_proxy_common_ext.conf;
+
+                proxy_set_header HOST $host:8443;
+                proxy_pass https://SLDService;
+            }
+
+            # Bloqueo de extensiones peligrosas y ficheros ocultos (excepto /.well-known)
+            location ~* \.(exe|sh)$|/\.(?!well-known) {
+                deny all;
+            }
+
+            location / {
+                return 404;
+            }
+        }
+
+        # ======================================================================
+        # SERVIDOR PUERTO 443 -> 8444: Exclusivo para Web Client (Fiori)
+        # IMPORTANTE: nunca apuntar /auth del puerto 443 hacia Keycloak (:40020)
+        # ======================================================================
+        server {
+            listen {{ .Values.containerPorts.webclientHttps }} ssl;
+            http2 on;
+            server_name {{ .Values.tenant.domain }}{{ range .Values.tenant.extraServerNames }} {{ . }}{{ end }};
+
+            ssl_certificate           /etc/nginx/tls/tls.crt;
+            ssl_certificate_key       /etc/nginx/tls/tls.key;
+            ssl_protocols             TLSv1.2 TLSv1.3;
+            ssl_ciphers               HIGH:!aNULL:!MD5;
             ssl_prefer_server_ciphers on;
 
             proxy_ssl_verify {{ .Values.nginx.proxySslVerify }};
@@ -134,88 +272,61 @@ data:
                 deny all;
             }
 
-            # Estáticos extraídos de SLDControlCenter.war (directorio padre sin duplicar /ControlCenter)
-            location /ControlCenter {
-                root /usr/share/nginx/html;
-                index index.html;
-            }
+            # Aplicación WebClient principal (incluye su gateway /auth/auth/ y /auth/sp/)
+            location ~* ^(/|/.*) {
+                include /etc/nginx/b1c_proxy_common.conf;
+                include /etc/nginx/b1c_proxy_common_ext.conf;
 
-            # SLD y Extension Manager (:40000)
-            location ~ ^/(sld|ExtensionManager) {
-                proxy_pass https://SLDService;
-                proxy_http_version 1.1;
-                proxy_set_header Host $host:8443;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header HOST $host:443;
+                proxy_set_header X-Forwarded-Host $http_host;
+                proxy_set_header X-Forwarded-Port 443;
                 proxy_set_header X-Forwarded-Proto https;
-            }
+                proxy_set_header X-Forwarded-Scheme https;
 
-            # Keycloak / B1 Authentication Service (:40020) — sin barra final en proxy_pass
-            location ^~ /auth/ {
-                rewrite ^/auth/auth/(.*)$ /auth/$1 break;
-                proxy_pass https://B1as;
+                # WebSockets y sesiones largas WebClient
                 proxy_http_version 1.1;
                 proxy_set_header Upgrade $http_upgrade;
-                proxy_set_header Connection $connection_upgrade;
-                proxy_set_header Host $host:8443;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto https;
-            }
+                proxy_set_header Connection "upgrade";
 
-            # Service Layer (:50000) con timeouts extendidos a 300s
-            location /b1s {
-                proxy_pass https://ServiceLayer;
-                proxy_http_version 1.1;
-                proxy_connect_timeout {{ .Values.nginx.serviceLayerTimeout }};
-                proxy_send_timeout    {{ .Values.nginx.serviceLayerTimeout }};
-                proxy_read_timeout    {{ .Values.nginx.serviceLayerTimeout }};
-                proxy_set_header Host $host:8443;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto https;
-            }
+                proxy_connect_timeout 90s;
+                proxy_send_timeout    {{ .Values.nginx.webClientTimeout }};
+                proxy_read_timeout    {{ .Values.nginx.webClientTimeout }};
 
-            # Analytic Service (:40003)
-            location ~ ^/(Enablement|IMCC|sap|DemandPlanning|b1a-lib) {
-                proxy_pass https://AnalyticService;
-                proxy_http_version 1.1;
-                proxy_set_header Host $host:8443;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto https;
-            }
-
-            # Browser Access Service / Dispatcher (:8100) con soporte WebSockets
-            location ~ ^/(dispatcher|help) {
-                proxy_pass https://BASService;
-                proxy_http_version 1.1;
-                proxy_set_header Upgrade $http_upgrade;
-                proxy_set_header Connection $connection_upgrade;
-                proxy_set_header Host $host:8443;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto https;
-            }
-
-            # B1i Integration Framework (:8443 interno)
-            location /B1iXcellerator {
-                proxy_pass https://B1iService;
-                proxy_http_version 1.1;
-                proxy_set_header Host $host:8443;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto https;
-            }
-
-            # Mobile Service (:40005)
-            location /mobileservice {
-                proxy_pass https://MobileService;
-                proxy_http_version 1.1;
-                proxy_set_header Host $host:8443;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto https;
+                proxy_pass https://WebClient;
             }
         }
+
+        {{- if .Values.service.exposeServiceLayerDirect }}
+        # ======================================================================
+        # SERVIDOR PUERTO 50000 -> 50000: Acceso directo a Service Layer
+        # ======================================================================
+        server {
+            listen {{ .Values.containerPorts.serviceLayerDirect }} ssl;
+            server_name {{ .Values.tenant.domain }}{{ range .Values.tenant.extraServerNames }} {{ . }}{{ end }};
+
+            ssl_certificate           /etc/nginx/tls/tls.crt;
+            ssl_certificate_key       /etc/nginx/tls/tls.key;
+            ssl_protocols             TLSv1.2 TLSv1.3;
+            ssl_ciphers               HIGH:!aNULL:!MD5;
+            ssl_prefer_server_ciphers on;
+
+            proxy_ssl_verify {{ .Values.nginx.proxySslVerify }};
+            {{- if .Values.tls.internalCaSecretName }}
+            proxy_ssl_trusted_certificate /etc/nginx/ca/ca.crt;
+            {{- end }}
+
+            location / {
+                proxy_pass https://backend_service_layer;
+
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto https;
+
+                proxy_connect_timeout 90s;
+                proxy_send_timeout    90s;
+                proxy_read_timeout    90s;
+            }
+        }
+        {{- end }}
     }
