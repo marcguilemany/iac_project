@@ -1,0 +1,56 @@
+# ==============================================================================
+# Tenant Fleet — usa: seidor-argentina
+# Generado automáticamente desde Semaphore UI
+# ==============================================================================
+defaultNamespace: tenant-seidor-argentina
+helm:
+  chart: ../../../charts/sap-b1-tenant
+  releaseName: sap-b1-seidor-argentina
+  values:
+    tenant:
+      name: "seidor-argentina"
+      region: "usa"
+      hostname: "sapproxy"
+      domain: "seidor.com.ar"
+      extraServerNames: []
+      createNamespace: false
+
+    replicaCount: 2
+
+    service:
+      loadBalancerIP: "10.234.100.140"
+      exposeServiceLayerDirect: true
+
+    multus:
+      enabled: true
+      networkAttachmentDefinition: "default/lan-sap-usa"
+
+    tls:
+      secretName: "seidor-argentina-tls"
+      internalCaSecretName: ""
+
+    backends:
+      webClient:
+        host: "10.234.104.2"
+        port: 443
+      sld:
+        host: "10.234.104.2"
+        port: 40000
+      keycloak:
+        host: "10.234.104.2"
+        port: 40020
+      serviceLayer:
+        host: "10.234.104.2"
+        port: 50000
+      analytics:
+        host: "10.234.104.2"
+        port: 40003
+      mobileService:
+        host: "10.234.104.2"
+        port: 40005
+      bas:
+        host: "10.234.104.3"
+        port: 8100
+      b1i:
+        host: "10.234.104.3"
+        port: 8443
