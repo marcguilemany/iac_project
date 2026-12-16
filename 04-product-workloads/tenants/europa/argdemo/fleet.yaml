@@ -10,7 +10,8 @@ helm:
     tenant:
       name: "argdemo"
       region: "europa"
-      domain: "argdemo.sapb1.example.com"
+      hostname: "sapproxy-argdemo"
+      domain: "sapb1.example.com"
       createNamespace: false
     replicaCount: 2
     service:

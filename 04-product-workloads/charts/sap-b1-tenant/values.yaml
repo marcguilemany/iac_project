@@ -8,8 +8,10 @@ tenant:
   name: "demo"
   # Región / CPD ("europa" o "usa")
   region: "europa"
-  # Dominio público principal FQDN expuesto al cliente (SNI TLS)
-  domain: "sapb1-demo.example.com"
+  # Hostname del servidor/proxy (ej. "sapproxy-argdemo"). Si se deja vacío, se usa solo `domain`.
+  hostname: "sapproxy-demo"
+  # Dominio base DNS (ej. "seidor.com.ar"). Junto con `hostname` forma el FQDN público (SNI TLS).
+  domain: "example.com"
   # Nombres/IPs adicionales aceptados en `server_name` de NGINX
   extraServerNames: []
   # Crear el Namespace desde el chart (desactivar si Fleet ya crea el targetNamespace)

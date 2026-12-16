@@ -10,7 +10,8 @@ helm:
     tenant:
       name: "piloto-us"
       region: "usa"
-      domain: "piloto-us.sapb1.example.com"
+      hostname: "sapproxy-piloto-us"
+      domain: "sapb1.example.com"
       createNamespace: false
     replicaCount: 2
     service:

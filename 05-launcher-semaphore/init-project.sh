@@ -224,7 +224,8 @@ curl -fsSL -b "${COOKIE_JAR}" -X POST "${SEMAPHORE_URL}/api/project/${PROJECT_ID
 TENANT_NS_TLS_SURVEY='[
   {"name": "TENANT_NAME", "title": "Nombre del Tenant (ej. seidor-argentina, mexico, colombia, chile)", "type": "", "required": true},
   {"name": "TENANT_REGION", "title": "Región / CPD", "type": "enum", "required": true, "values": [{"name": "Europa (europa)", "value": "europa"}, {"name": "USA (usa)", "value": "usa"}]},
-  {"name": "TENANT_DOMAIN", "title": "Dominio FQDN (ej. argdemo.seidor.com.ar)", "type": "", "required": true},
+  {"name": "TENANT_HOSTNAME", "title": "Hostname del servidor/proxy (ej. sapproxy-argdemo)", "type": "", "required": true},
+  {"name": "TENANT_DOMAIN", "title": "Dominio DNS (ej. seidor.com.ar)", "type": "", "required": true},
   {"name": "TLS_CERT_PATH", "title": "Ruta .crt (vacío = autofirmado lab)", "type": "", "required": false},
   {"name": "TLS_KEY_PATH", "title": "Ruta .key (vacío = autofirmado lab)", "type": "", "required": false}
 ]'
@@ -232,7 +233,8 @@ TENANT_NS_TLS_SURVEY='[
 TENANT_FULL_SURVEY='[
   {"name": "TENANT_NAME", "title": "Nombre del Tenant (ej. seidor-argentina, mexico, colombia, chile)", "type": "", "required": true},
   {"name": "TENANT_REGION", "title": "Región / CPD", "type": "enum", "required": true, "values": [{"name": "Europa (europa)", "value": "europa"}, {"name": "USA (usa)", "value": "usa"}]},
-  {"name": "TENANT_DOMAIN", "title": "Dominio FQDN principal (ej. argdemo.seidor.com.ar)", "type": "", "required": true},
+  {"name": "TENANT_HOSTNAME", "title": "Hostname del servidor/proxy (ej. sapproxy-argdemo)", "type": "", "required": true},
+  {"name": "TENANT_DOMAIN", "title": "Dominio DNS (ej. seidor.com.ar)", "type": "", "required": true},
   {"name": "EXTRA_SERVER_NAMES", "title": "Dominios/IPs extra separados por coma (opcional)", "type": "", "required": false},
   {"name": "VIP_DMZ", "title": "VIP MetalLB en DMZ (lab: 192.168.56.201-250)", "type": "", "required": true},
   {"name": "SAPHA_IP", "title": "IP Backend SAP HANA / SLD / WebClient (ej. 10.234.104.2)", "type": "", "required": true},

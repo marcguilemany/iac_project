@@ -18,3 +18,11 @@ platform.sap-b1/region: {{ .Values.tenant.region }}
 app.kubernetes.io/name: sap-b1-proxy
 app.kubernetes.io/instance: {{ .Values.tenant.name }}
 {{- end -}}
+
+{{- define "sap-b1-tenant.fqdn" -}}
+{{- if .Values.tenant.hostname -}}
+{{ .Values.tenant.hostname }}.{{ .Values.tenant.domain }}
+{{- else -}}
+{{ .Values.tenant.domain }}
+{{- end -}}
+{{- end -}}

@@ -46,7 +46,8 @@ Ideal para levantar `mexico`, `colombia`, `chile` o `seidor-argentina` en segund
 | :--- | :--- | :--- |
 | **Nombre del Tenant** | `seidor-argentina` | `mexico` |
 | **Región / CPD** | `europa` | `usa` |
-| **Dominio FQDN principal** | `argdemo.seidor.com.ar` | `mexico.seidor.com.mx` |
+| **Hostname del servidor/proxy** | `sapproxy-argdemo` | `sapproxy-mexico` |
+| **Dominio DNS** | `seidor.com.ar` | `seidor.com.mx` |
 | **Dominios/IPs extra** *(opcional)* | `sapproxy-argdemo.argdemo.cloud,10.234.104.25` | *(vacío o los suyos)* |
 | **VIP MetalLB en DMZ** | `192.168.56.201` *(lab: `.201`–`.250`)* | `192.168.56.202` |
 | **IP Backend SAP HANA / SLD** | `10.234.104.2` | `10.255.96.11` |
@@ -98,5 +99,5 @@ kubectl --kubeconfig 03-platform-rke2/kubeconfigs/rke2-prod.yaml -n tenant-seido
 kubectl --kubeconfig 03-platform-rke2/kubeconfigs/rke2-prod.yaml -n tenant-seidor-argentina logs -l app.kubernetes.io/instance=seidor-argentina -f
 
 # Probar redirección HTTP 80 -> 443 contra la VIP
-curl -I -H "Host: argdemo.seidor.com.ar" http://192.168.56.201
+curl -I -H "Host: sapproxy-argdemo.seidor.com.ar" http://192.168.56.201
 ```

@@ -82,7 +82,7 @@ data:
         # ======================================================================
         server {
             listen {{ .Values.containerPorts.http }};
-            server_name {{ .Values.tenant.domain }}{{ range .Values.tenant.extraServerNames }} {{ . }}{{ end }};
+            server_name {{ include "sap-b1-tenant.fqdn" . }}{{ range .Values.tenant.extraServerNames }} {{ . }}{{ end }};
             return 301 https://$host$request_uri;
         }
 
@@ -92,7 +92,7 @@ data:
         server {
             listen {{ .Values.containerPorts.platformHttps }} ssl;
             http2 on;
-            server_name {{ .Values.tenant.domain }}{{ range .Values.tenant.extraServerNames }} {{ . }}{{ end }};
+            server_name {{ include "sap-b1-tenant.fqdn" . }}{{ range .Values.tenant.extraServerNames }} {{ . }}{{ end }};
 
             ssl_certificate           /etc/nginx/tls/tls.crt;
             ssl_certificate_key       /etc/nginx/tls/tls.key;
@@ -254,7 +254,7 @@ data:
         server {
             listen {{ .Values.containerPorts.webclientHttps }} ssl;
             http2 on;
-            server_name {{ .Values.tenant.domain }}{{ range .Values.tenant.extraServerNames }} {{ . }}{{ end }};
+            server_name {{ include "sap-b1-tenant.fqdn" . }}{{ range .Values.tenant.extraServerNames }} {{ . }}{{ end }};
 
             ssl_certificate           /etc/nginx/tls/tls.crt;
             ssl_certificate_key       /etc/nginx/tls/tls.key;
@@ -302,7 +302,7 @@ data:
         # ======================================================================
         server {
             listen {{ .Values.containerPorts.serviceLayerDirect }} ssl;
-            server_name {{ .Values.tenant.domain }}{{ range .Values.tenant.extraServerNames }} {{ . }}{{ end }};
+            server_name {{ include "sap-b1-tenant.fqdn" . }}{{ range .Values.tenant.extraServerNames }} {{ . }}{{ end }};
 
             ssl_certificate           /etc/nginx/tls/tls.crt;
             ssl_certificate_key       /etc/nginx/tls/tls.key;

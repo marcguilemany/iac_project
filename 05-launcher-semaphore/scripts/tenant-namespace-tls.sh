@@ -15,6 +15,7 @@ for arg in "$@"; do
   case "${arg}" in
     TENANT_NAME=*)       TENANT_NAME="${arg#*=}" ;;
     TENANT_REGION=*)     TENANT_REGION="${arg#*=}" ;;
+    TENANT_HOSTNAME=*)   TENANT_HOSTNAME="${arg#*=}" ;;
     TENANT_DOMAIN=*)     TENANT_DOMAIN="${arg#*=}" ;;
     TLS_CERT_PATH=*)     TLS_CERT_PATH="${arg#*=}" ;;
     TLS_KEY_PATH=*)      TLS_KEY_PATH="${arg#*=}" ;;
@@ -24,7 +25,13 @@ done
 
 TENANT_NAME="${TENANT_NAME:-}"
 TENANT_REGION="${TENANT_REGION:-europa}"
-TENANT_DOMAIN="${TENANT_DOMAIN:-${TENANT_NAME}.sapb1.local}"
+TENANT_HOSTNAME="${TENANT_HOSTNAME:-}"
+TENANT_DOMAIN="${TENANT_DOMAIN:-sapb1.local}"
+if [[ -n "${TENANT_HOSTNAME}" ]]; then
+  TENANT_FQDN="${TENANT_HOSTNAME}.${TENANT_DOMAIN}"
+else
+  TENANT_FQDN="${TENANT_DOMAIN}"
+fi
 TLS_CERT_PATH="${TLS_CERT_PATH:-}"
 TLS_KEY_PATH="${TLS_KEY_PATH:-}"
 KUBECONFIG_FILE="${TARGET_KUBECONFIG:-${DEFAULT_KUBECONFIG}}"
@@ -64,12 +71,12 @@ if [[ -n "${TLS_CERT_PATH}" && -n "${TLS_KEY_PATH}" && -f "${TLS_CERT_PATH}" && 
 else
   CERT_FILE="${TMP_DIR}/tls.crt"
   KEY_FILE="${TMP_DIR}/tls.key"
-  echo "[INFO] Generando certificado TLS autofirmado de laboratorio para '${TENANT_DOMAIN}'..."
+  echo "[INFO] Generando certificado TLS autofirmado de laboratorio para '${TENANT_FQDN}'..."
   openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
     -keyout "${KEY_FILE}" \
     -out "${CERT_FILE}" \
-    -subj "/CN=${TENANT_DOMAIN}/O=Seidor-SAP-B1-Lab" \
-    -addext "subjectAltName=DNS:${TENANT_DOMAIN},DNS:*.${TENANT_DOMAIN}" \
+    -subj "/CN=${TENANT_FQDN}/O=Seidor-SAP-B1-Lab" \
+    -addext "subjectAltName=DNS:${TENANT_FQDN},DNS:*.${TENANT_DOMAIN}" \
     >/dev/null 2>&1
 fi
 

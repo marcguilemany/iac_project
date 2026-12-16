@@ -13,6 +13,7 @@ for arg in "$@"; do
   case "${arg}" in
     TENANT_NAME=*)        TENANT_NAME="${arg#*=}" ;;
     TENANT_REGION=*)      TENANT_REGION="${arg#*=}" ;;
+    TENANT_HOSTNAME=*)    TENANT_HOSTNAME="${arg#*=}" ;;
     TENANT_DOMAIN=*)      TENANT_DOMAIN="${arg#*=}" ;;
     EXTRA_SERVER_NAMES=*) EXTRA_SERVER_NAMES="${arg#*=}" ;;
     VIP_DMZ=*)            VIP_DMZ="${arg#*=}" ;;
@@ -26,7 +27,8 @@ done
 
 TENANT_NAME="${TENANT_NAME:-}"
 TENANT_REGION="${TENANT_REGION:-europa}"
-TENANT_DOMAIN="${TENANT_DOMAIN:-${TENANT_NAME}.sapb1.local}"
+TENANT_HOSTNAME="${TENANT_HOSTNAME:-sapproxy-${TENANT_NAME}}"
+TENANT_DOMAIN="${TENANT_DOMAIN:-sapb1.local}"
 EXTRA_SERVER_NAMES="${EXTRA_SERVER_NAMES:-}"
 VIP_DMZ="${VIP_DMZ:-192.168.56.201}"
 SAPHA_IP="${SAPHA_IP:-10.234.104.2}"
@@ -69,6 +71,7 @@ helm:
     tenant:
       name: "${TENANT_NAME}"
       region: "${TENANT_REGION}"
+      hostname: "${TENANT_HOSTNAME}"
       domain: "${TENANT_DOMAIN}"
       extraServerNames: ${EXTRA_YAML}
       createNamespace: false

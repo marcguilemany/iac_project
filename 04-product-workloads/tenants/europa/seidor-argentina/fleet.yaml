@@ -20,7 +20,8 @@ helm:
     tenant:
       name: "seidor-argentina"
       region: "europa"
-      domain: "argdemo.seidor.com.ar"
+      hostname: "sapproxy-argdemo"
+      domain: "seidor.com.ar"
       extraServerNames:
         - "sapproxy-argdemo.argdemo.cloud"
         - "10.234.104.25"
