@@ -65,8 +65,11 @@ helm upgrade --install "${RELEASE_NAME}" "${CHART_DIR}" \
   --kubeconfig "${KUBECONFIG_FILE}" \
   --kube-insecure-skip-tls-verify \
   --namespace "${NAMESPACE}" \
-  -f "${TMP_VALUES}" \
-  --wait --timeout 3m
+  -f "${TMP_VALUES}"
+
+echo "[INFO] Esperando a que los Pods NGINX estén Ready..."
+kubectl --kubeconfig "${KUBECONFIG_FILE}" --insecure-skip-tls-verify -n "${NAMESPACE}" \
+  rollout status "deployment/sap-b1-proxy-${TENANT_NAME}" --timeout=180s
 
 echo ""
 echo "[OK] Tenant '${TENANT_NAME}' desplegado correctamente. Estado de recursos:"

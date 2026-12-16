@@ -22,7 +22,7 @@ helm:
       exposeServiceLayerDirect: true
 
     multus:
-      enabled: true
+      enabled: false
       networkAttachmentDefinition: "default/lan-sap-usa"
 
     tls:
