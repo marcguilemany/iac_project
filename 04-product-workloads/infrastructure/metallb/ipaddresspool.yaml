@@ -24,6 +24,16 @@ spec:
 apiVersion: metallb.io/v1beta1
 kind: IPAddressPool
 metadata:
+  name: dmz-vip-pool-latam
+  namespace: metallb-system
+spec:
+  autoAssign: false
+  addresses:
+    - 10.234.100.140-10.234.100.250
+---
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
   name: dmz-vip-pool-lab
   namespace: metallb-system
 spec:

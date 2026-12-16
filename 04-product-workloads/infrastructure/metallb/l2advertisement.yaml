@@ -12,4 +12,5 @@ spec:
   ipAddressPools:
     - dmz-vip-pool-europa
     - dmz-vip-pool-usa
+    - dmz-vip-pool-latam
     - dmz-vip-pool-lab
