@@ -117,7 +117,7 @@
     rancher_chart_version: "{{ rancher_version | default('2.10.1') }}"
     rancher_hostname: "{{ rancher_fqdn | default('rancher.' ~ ansible_host ~ '.sslip.io') }}"
     rancher_bootstrap_password: "{{ lookup('env', 'RANCHER_BOOTSTRAP_PASSWORD') | default('RancherLabBootstrap123!', true) }}"
-    gitea_repo_url: "{{ lookup('env', 'GITEA_REPO_URL') | default('https://gitea.local/platform/rke2-rancher-platform.git', true) }}"
+    gitea_repo_url: "{{ lookup('env', 'GITEA_REPO_URL') | default('https://github.com/marcguilemany/iac_project.git', true) }}"
     gitea_branch: "{{ lookup('env', 'GITEA_BRANCH') | default('main', true) }}"
 
   tasks:

@@ -52,7 +52,7 @@ variable "fleet_gitrepo_name" {
 variable "gitea_repo_url" {
   description = "URL del repositorio GitOps en Gitea que contiene 04-product-workloads/."
   type        = string
-  default     = "https://gitea.local/platform/rke2-rancher-platform.git"
+  default     = "https://github.com/marcguilemany/iac_project.git"
 }
 
 variable "gitea_branch" {
