@@ -44,7 +44,7 @@ fi
 NAMESPACE="tenant-${TENANT_NAME}"
 RELEASE_NAME="sap-b1-${TENANT_NAME}"
 
-TMP_VALUES="$(mktemp /tmp/tenant-values.XXXXXX.yaml)"
+TMP_VALUES="$(mktemp /tmp/tenant-values.XXXXXX)"
 trap 'rm -f "${TMP_VALUES}"' EXIT
 
 # Extraer bloque `helm.values` desde fleet.yaml a un fichero temporal de values para Helm
